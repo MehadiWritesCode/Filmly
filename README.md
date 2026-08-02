@@ -1,36 +1,165 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎬 Filmly
 
-## Getting Started
+Filmly is a modern movie & TV show discovery web app built with **Next.js** and the **TMDB API**. Browse popular, upcoming, now playing, and top-rated movies, explore TV series with full season/episode details, watch trailers, check streaming availability, and much more — all wrapped in a sleek glassmorphism UI.
 
-First, run the development server:
+---
+
+## ✨ Features
+
+### 🎥 Movies
+
+- Popular, Upcoming, Now Playing & Top Rated listings with pagination ("Load More")
+- Detailed movie pages: overview, genres, runtime, budget/revenue, certification
+- Cast & crew (director, writers) information
+- Trailer playback (YouTube embed modal)
+- Watch providers (stream / rent / buy, by region)
+- Image gallery with lightbox (prev/next navigation)
+- User reviews (expandable) and keyword tags
+- Production companies
+- Share button & favorite/watchlist toggle (local storage based)
+- IMDb quick link
+- Similar movies recommendations
+
+### 📺 TV Shows
+
+- Popular, Top Rated, On The Air & Airing Today listings
+- Full show details: creators, networks, status, seasons/episodes count
+- Expandable season accordion with per-episode details (air date, runtime, overview, still image)
+- Trailer playback
+- Cast information
+- Similar shows recommendations
+
+### 🔍 Search
+
+- Unified search bar with live suggestions combining **both movies and TV shows**
+- Results merged and ranked by popularity
+- Recent searches (stored locally)
+- Keyboard navigation (arrow keys, enter, escape)
+
+### 🎨 UI/UX
+
+- Glassmorphism design with smooth animations and hover effects
+- Fully responsive (mobile, tablet, desktop)
+- Skeleton loading states throughout
+- Sticky, blurred navigation header with active route highlighting
+
+---
+
+## 🛠️ Tech Stack
+
+| Category    | Technology                                                                    |
+| ----------- | ----------------------------------------------------------------------------- |
+| Framework   | [Next.js](https://nextjs.org/) (App Router)                                   |
+| Language    | TypeScript                                                                    |
+| Styling     | Tailwind CSS                                                                  |
+| Data        | [The Movie Database (TMDB) API](https://www.themoviedb.org/documentation/api) |
+| HTTP Client | Axios                                                                         |
+
+---
+
+## 📁 Project Structure
+
+```
+├── app/
+│   ├── page.tsx                 # Home page (Movies / TV Shows tabs)
+│   ├── movies/[id]/page.tsx     # Movie details page
+│   ├── tv/[id]/page.tsx         # TV show details page
+│   ├── popular/page.tsx         # Popular movies listing
+│   ├── upcoming/page.tsx        # Upcoming movies listing
+│   ├── top-rated/page.tsx       # Top rated movies listing
+│   └── search/page.tsx          # Search results page
+├── components/
+│   ├── common/                  # Header, SearchBar, shared UI
+│   ├── movie/                   # MovieCard, MovieGrid
+│   └── tv/                      # TVCard, TVGrid
+├── lib/
+│   ├── api/
+│   │   ├── tmdb.ts               # Movie API functions
+│   │   └── tmdb-tv.ts            # TV show API functions
+│   ├── constants.ts              # Image sizes, genres, config
+│   └── utils.ts                  # Debounce, throttle, formatters
+├── types/
+│   ├── movie.ts                  # Movie-related TypeScript types
+│   └── tv.ts                     # TV show-related TypeScript types
+└── public/
+```
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js 18+ installed
+- A free [TMDB API key](https://www.themoviedb.org/settings/api)
+
+### Installation
+
+```bash
+# Clone the repository
+git clone <repository-url>
+cd filmly
+
+# Install dependencies
+npm install
+```
+
+### Environment Variables
+
+Create a `.env.local` file in the root directory:
+
+```env
+NEXT_PUBLIC_TMDB_API_KEY=your_tmdb_api_key_here
+```
+
+### Run the Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Build for Production
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run start
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## 📌 Roadmap / Ideas
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- [ ] TV show listing pages (`/tv/popular`, `/tv/top-rated`, etc.)
+- [ ] Collection/franchise grouping for movies
+- [ ] Personal ratings & watch status tracking
+- [ ] SEO metadata (Open Graph, JSON-LD structured data)
+- [ ] Alternative titles & external social links
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## 🙏 Acknowledgements
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+<p>
+  <img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB Logo" width="150"/>
+</p>
+
+---
+
+## 📄 License
+
+This project is open source and available for personal and educational use.
+
+---
+
+## 👤 Author
+
+**Md. Mehadi Hasan**
+📧 mehadi.hasan.engr@gmail.com
+
+---
+
+<p align="center">Made with 🎬 for movie & TV lovers</p>
