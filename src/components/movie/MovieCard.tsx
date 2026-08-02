@@ -24,8 +24,17 @@ export default function MovieCard({ movie }: MovieCardProps) {
     ? `${IMAGE_BASE_URL}/${POSTER_SIZES.medium}${movie.poster_path}`
     : undefined;
 
-  const year = movie.release_date
-    ? new Date(movie.release_date).getFullYear()
+  const isUpcoming = movie.release_date
+    ? new Date(movie.release_date) > new Date()
+    : false;
+  const dateLabel = movie.release_date
+    ? isUpcoming
+      ? new Date(movie.release_date).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : new Date(movie.release_date).getFullYear()
     : "N/A";
   const rating = movie.vote_average;
 
@@ -142,7 +151,7 @@ export default function MovieCard({ movie }: MovieCardProps) {
               <h3 className="text-sm font-bold truncate group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-violet-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300">
                 {movie.title}
               </h3>
-              <p className="text-xs text-gray-400">{year}</p>
+              <p className="text-xs text-gray-400">{dateLabel}</p>
             </div>
             <span
               className={`flex-shrink-0 flex items-center gap-1 text-xs font-bold ${ratingStyle.text}`}

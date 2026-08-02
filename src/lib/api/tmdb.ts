@@ -8,6 +8,10 @@ import {
   Credits,
   MovieImages,
   Genre,
+  WatchProvidersResponse,
+  ReviewsResponse,
+  KeywordsResponse,
+  ReleaseDatesResponse,
 } from "../../types/movie";
 
 const TMDB_API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
@@ -35,15 +39,9 @@ export const tmdbAPI = {
       const response = await tmdbClient.get<TMDBResponse>("/movie/popular", {
         params: { page },
       });
-      return {
-        success: true,
-        data: response.data.results,
-      };
+      return { success: true, data: response.data.results };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -53,15 +51,9 @@ export const tmdbAPI = {
       const response = await tmdbClient.get<TMDBResponse>("/movie/upcoming", {
         params: { page },
       });
-      return {
-        success: true,
-        data: response.data.results,
-      };
+      return { success: true, data: response.data.results };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -70,19 +62,11 @@ export const tmdbAPI = {
     try {
       const response = await tmdbClient.get<TMDBResponse>(
         "/movie/now_playing",
-        {
-          params: { page },
-        },
+        { params: { page } },
       );
-      return {
-        success: true,
-        data: response.data.results,
-      };
+      return { success: true, data: response.data.results };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -92,15 +76,9 @@ export const tmdbAPI = {
       const response = await tmdbClient.get<TMDBResponse>("/movie/top_rated", {
         params: { page },
       });
-      return {
-        success: true,
-        data: response.data.results,
-      };
+      return { success: true, data: response.data.results };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -112,50 +90,34 @@ export const tmdbAPI = {
   }: SearchQuery): Promise<ApiResponse<Movie[]>> => {
     try {
       if (!query.trim()) {
-        return {
-          success: false,
-          error: "Search query cannot be empty",
-        };
+        return { success: false, error: "Search query cannot be empty" };
       }
 
       const response = await tmdbClient.get<TMDBResponse>("/search/movie", {
-        params: {
-          query,
-          page,
-          language,
-        },
+        params: { query, page, language },
       });
-      return {
-        success: true,
-        data: response.data.results,
-      };
+      return { success: true, data: response.data.results };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
-  // Get movie details by ID
+  // Get movie details by ID (with credits, similar, videos, images,
+  // watch providers, reviews, keywords, and release dates/certification)
   getMovieDetails: async (
     movieId: number,
   ): Promise<ApiResponse<MovieDetail>> => {
     try {
       const response = await tmdbClient.get<MovieDetail>(`/movie/${movieId}`, {
         params: {
-          append_to_response: "credits,similar",
+          append_to_response:
+            "credits,similar,videos,images,watch/providers,reviews,keywords,release_dates",
+          include_image_language: "en,null",
         },
       });
-      return {
-        success: true,
-        data: response.data,
-      };
+      return { success: true, data: response.data };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -165,15 +127,9 @@ export const tmdbAPI = {
       const response = await tmdbClient.get<Credits>(
         `/movie/${movieId}/credits`,
       );
-      return {
-        success: true,
-        data: response.data,
-      };
+      return { success: true, data: response.data };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -185,15 +141,9 @@ export const tmdbAPI = {
       const response = await tmdbClient.get<MovieImages>(
         `/movie/${movieId}/images`,
       );
-      return {
-        success: true,
-        data: response.data,
-      };
+      return { success: true, data: response.data };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -205,15 +155,9 @@ export const tmdbAPI = {
       const response = await tmdbClient.get<TMDBResponse>(
         `/movie/${movieId}/recommendations`,
       );
-      return {
-        success: true,
-        data: response.data.results,
-      };
+      return { success: true, data: response.data.results };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -222,19 +166,11 @@ export const tmdbAPI = {
     try {
       const response = await tmdbClient.get<TMDBResponse>(
         "/trending/movie/week",
-        {
-          params: { page },
-        },
+        { params: { page } },
       );
-      return {
-        success: true,
-        data: response.data.results,
-      };
+      return { success: true, data: response.data.results };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
     }
   },
 
@@ -244,15 +180,67 @@ export const tmdbAPI = {
       const response = await tmdbClient.get<{ genres: Genre[] }>(
         "/genre/movie/list",
       );
-      return {
-        success: true,
-        data: response.data.genres,
-      };
+      return { success: true, data: response.data.genres };
     } catch (error) {
-      return {
-        success: false,
-        error: handleError(error),
-      };
+      return { success: false, error: handleError(error) };
+    }
+  },
+
+  // Get watch providers (streaming/rent/buy, by region)
+  getWatchProviders: async (
+    movieId: number,
+  ): Promise<ApiResponse<WatchProvidersResponse>> => {
+    try {
+      const response = await tmdbClient.get<WatchProvidersResponse>(
+        `/movie/${movieId}/watch/providers`,
+      );
+      return { success: true, data: response.data };
+    } catch (error) {
+      return { success: false, error: handleError(error) };
+    }
+  },
+
+  // Get user reviews
+  getReviews: async (
+    movieId: number,
+    page = 1,
+  ): Promise<ApiResponse<ReviewsResponse>> => {
+    try {
+      const response = await tmdbClient.get<ReviewsResponse>(
+        `/movie/${movieId}/reviews`,
+        { params: { page } },
+      );
+      return { success: true, data: response.data };
+    } catch (error) {
+      return { success: false, error: handleError(error) };
+    }
+  },
+
+  // Get keywords
+  getKeywords: async (
+    movieId: number,
+  ): Promise<ApiResponse<KeywordsResponse>> => {
+    try {
+      const response = await tmdbClient.get<KeywordsResponse>(
+        `/movie/${movieId}/keywords`,
+      );
+      return { success: true, data: response.data };
+    } catch (error) {
+      return { success: false, error: handleError(error) };
+    }
+  },
+
+  // Get release dates / certifications by country
+  getReleaseDates: async (
+    movieId: number,
+  ): Promise<ApiResponse<ReleaseDatesResponse>> => {
+    try {
+      const response = await tmdbClient.get<ReleaseDatesResponse>(
+        `/movie/${movieId}/release_dates`,
+      );
+      return { success: true, data: response.data };
+    } catch (error) {
+      return { success: false, error: handleError(error) };
     }
   },
 };
