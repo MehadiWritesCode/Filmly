@@ -4,23 +4,28 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/common/Header";
 import SearchBar from "@/components/common/SearchBar";
 import MovieGrid from "@/components/movie/MovieGrid";
+import TVGrid from "@/components/tv/TVGrid";
 import { Movie } from "../types/movie";
+import { TVShow } from "../types/tv";
 import { tmdbAPI } from "../lib/api/tmdb";
+import { tmdbTVAPI } from "../lib/api/tmdb-tv";
 
-interface CategoryData {
+interface CategoryData<T> {
   title: string;
   subtitle: string;
-  data: Movie[];
+  data: T[];
   loading: boolean;
 }
 
 export default function Home() {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<"movies" | "tv">("movies");
+
   const [categories, setCategories] = useState<{
-    popular: CategoryData;
-    upcoming: CategoryData;
-    nowPlaying: CategoryData;
-    topRated: CategoryData;
+    popular: CategoryData<Movie>;
+    upcoming: CategoryData<Movie>;
+    nowPlaying: CategoryData<Movie>;
+    topRated: CategoryData<Movie>;
   }>({
     popular: {
       title: "Popular Now",
@@ -43,6 +48,38 @@ export default function Home() {
     topRated: {
       title: "Top Rated",
       subtitle: "Highest rated films of all time",
+      data: [],
+      loading: true,
+    },
+  });
+
+  const [tvCategories, setTVCategories] = useState<{
+    popular: CategoryData<TVShow>;
+    topRated: CategoryData<TVShow>;
+    onTheAir: CategoryData<TVShow>;
+    airingToday: CategoryData<TVShow>;
+  }>({
+    popular: {
+      title: "Popular Shows",
+      subtitle: "TV series everyone is watching",
+      data: [],
+      loading: true,
+    },
+    topRated: {
+      title: "Top Rated Shows",
+      subtitle: "Highest rated series of all time",
+      data: [],
+      loading: true,
+    },
+    onTheAir: {
+      title: "On The Air",
+      subtitle: "Currently airing series",
+      data: [],
+      loading: true,
+    },
+    airingToday: {
+      title: "Airing Today",
+      subtitle: "New episodes today",
       data: [],
       loading: true,
     },
@@ -93,8 +130,45 @@ export default function Home() {
     }
   };
 
+  const loadAllTVShows = async () => {
+    try {
+      const [popular, topRated, onTheAir, airingToday] = await Promise.all([
+        tmdbTVAPI.getPopularTVShows(),
+        tmdbTVAPI.getTopRatedTVShows(),
+        tmdbTVAPI.getOnTheAirTVShows(),
+        tmdbTVAPI.getAiringTodayTVShows(),
+      ]);
+
+      setTVCategories((prev) => ({
+        popular: {
+          ...prev.popular,
+          data: popular.success ? popular.data || [] : [],
+          loading: false,
+        },
+        topRated: {
+          ...prev.topRated,
+          data: topRated.success ? topRated.data || [] : [],
+          loading: false,
+        },
+        onTheAir: {
+          ...prev.onTheAir,
+          data: onTheAir.success ? onTheAir.data || [] : [],
+          loading: false,
+        },
+        airingToday: {
+          ...prev.airingToday,
+          data: airingToday.success ? airingToday.data || [] : [],
+          loading: false,
+        },
+      }));
+    } catch (error) {
+      console.error("Error loading TV shows:", error);
+    }
+  };
+
   useEffect(() => {
     loadAllMovies();
+    loadAllTVShows();
   }, []);
 
   const handleSearch = (query: string) => {
@@ -104,8 +178,6 @@ export default function Home() {
   };
 
   const heroMovie = trendingMovies[0];
-
-  // shared replacement for the old .container-main / .section classes
   const sectionPad = "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12";
 
   return (
@@ -115,9 +187,6 @@ export default function Home() {
       {/* Hero Section */}
       <section className="relative h-screen max-h-screen overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-violet-900/20 via-black to-black" />
-
-        {/* .animate-float doesn't exist anymore (custom keyframes, dropped
-            with globals.css) — kept as static soft glows instead */}
         <div className="absolute inset-0 overflow-hidden">
           <div className="absolute -top-40 -right-40 w-80 h-80 bg-violet-600 rounded-full blur-3xl opacity-10" />
           <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-blue-600 rounded-full blur-3xl opacity-10" />
@@ -134,8 +203,8 @@ export default function Home() {
               Filmly
             </h1>
             <p className="text-xl md:text-2xl text-gray-300 max-w-2xl">
-              Discover your next favorite movie. Explore ratings, cast, and
-              more.
+              Discover your next favorite movie or show. Explore ratings, cast,
+              and more.
             </p>
           </div>
 
@@ -195,41 +264,125 @@ export default function Home() {
       </section>
 
       <div className="bg-gradient-to-b from-black via-black to-black px-2">
-        <section className={sectionPad}>
-          <MovieGrid
-            movies={categories.popular.data}
-            isLoading={categories.popular.loading}
-            title={categories.popular.title}
-            subtitle={categories.popular.subtitle}
-          />
-        </section>
+        {/* Movies | TV Shows Tabs */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <div
+            className="inline-flex items-center gap-1 rounded-full p-1.5"
+            style={{
+              background: "rgba(255, 255, 255, 0.05)",
+              border: "1px solid rgba(255, 255, 255, 0.08)",
+            }}
+          >
+            <button
+              onClick={() => setActiveTab("movies")}
+              className="rounded-full px-6 py-2 text-sm font-semibold transition-all duration-200"
+              style={{
+                color:
+                  activeTab === "movies" ? "#fff" : "rgba(209, 213, 219, 0.75)",
+                background:
+                  activeTab === "movies"
+                    ? "rgba(255, 255, 255, 0.16)"
+                    : "transparent",
+                boxShadow:
+                  activeTab === "movies"
+                    ? "inset 0 1px 0 0 rgba(255, 255, 255, 0.18)"
+                    : "none",
+              }}
+            >
+              🎬 Movies
+            </button>
+            <button
+              onClick={() => setActiveTab("tv")}
+              className="rounded-full px-6 py-2 text-sm font-semibold transition-all duration-200"
+              style={{
+                color:
+                  activeTab === "tv" ? "#fff" : "rgba(209, 213, 219, 0.75)",
+                background:
+                  activeTab === "tv"
+                    ? "rgba(255, 255, 255, 0.16)"
+                    : "transparent",
+                boxShadow:
+                  activeTab === "tv"
+                    ? "inset 0 1px 0 0 rgba(255, 255, 255, 0.18)"
+                    : "none",
+              }}
+            >
+              📺 TV Shows
+            </button>
+          </div>
+        </div>
 
-        <section className={sectionPad}>
-          <MovieGrid
-            movies={categories.upcoming.data}
-            isLoading={categories.upcoming.loading}
-            title={categories.upcoming.title}
-            subtitle={categories.upcoming.subtitle}
-          />
-        </section>
-
-        <section className={sectionPad}>
-          <MovieGrid
-            movies={categories.nowPlaying.data}
-            isLoading={categories.nowPlaying.loading}
-            title={categories.nowPlaying.title}
-            subtitle={categories.nowPlaying.subtitle}
-          />
-        </section>
-
-        <section className={sectionPad}>
-          <MovieGrid
-            movies={categories.topRated.data}
-            isLoading={categories.topRated.loading}
-            title={categories.topRated.title}
-            subtitle={categories.topRated.subtitle}
-          />
-        </section>
+        {activeTab === "movies" ? (
+          <>
+            <section className={sectionPad}>
+              <MovieGrid
+                movies={categories.popular.data}
+                isLoading={categories.popular.loading}
+                title={categories.popular.title}
+                subtitle={categories.popular.subtitle}
+              />
+            </section>
+            <section className={sectionPad}>
+              <MovieGrid
+                movies={categories.upcoming.data}
+                isLoading={categories.upcoming.loading}
+                title={categories.upcoming.title}
+                subtitle={categories.upcoming.subtitle}
+              />
+            </section>
+            <section className={sectionPad}>
+              <MovieGrid
+                movies={categories.nowPlaying.data}
+                isLoading={categories.nowPlaying.loading}
+                title={categories.nowPlaying.title}
+                subtitle={categories.nowPlaying.subtitle}
+              />
+            </section>
+            <section className={sectionPad}>
+              <MovieGrid
+                movies={categories.topRated.data}
+                isLoading={categories.topRated.loading}
+                title={categories.topRated.title}
+                subtitle={categories.topRated.subtitle}
+              />
+            </section>
+          </>
+        ) : (
+          <>
+            <section className={sectionPad}>
+              <TVGrid
+                shows={tvCategories.popular.data}
+                isLoading={tvCategories.popular.loading}
+                title={tvCategories.popular.title}
+                subtitle={tvCategories.popular.subtitle}
+              />
+            </section>
+            <section className={sectionPad}>
+              <TVGrid
+                shows={tvCategories.onTheAir.data}
+                isLoading={tvCategories.onTheAir.loading}
+                title={tvCategories.onTheAir.title}
+                subtitle={tvCategories.onTheAir.subtitle}
+              />
+            </section>
+            <section className={sectionPad}>
+              <TVGrid
+                shows={tvCategories.airingToday.data}
+                isLoading={tvCategories.airingToday.loading}
+                title={tvCategories.airingToday.title}
+                subtitle={tvCategories.airingToday.subtitle}
+              />
+            </section>
+            <section className={sectionPad}>
+              <TVGrid
+                shows={tvCategories.topRated.data}
+                isLoading={tvCategories.topRated.loading}
+                title={tvCategories.topRated.title}
+                subtitle={tvCategories.topRated.subtitle}
+              />
+            </section>
+          </>
+        )}
 
         <footer className="border-t border-white/10 mt-20 py-12">
           <div className={`${sectionPad} text-center text-gray-400`}>

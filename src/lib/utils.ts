@@ -1,5 +1,5 @@
 // Debounce function
-export function debounce<T extends (...args: unknown[]) => void>(
+export function debounce<T extends (...args: never[]) => void | Promise<void>>(
   func: T,
   delay: number,
 ): (...args: Parameters<T>) => void {
@@ -13,7 +13,7 @@ export function debounce<T extends (...args: unknown[]) => void>(
 }
 
 // Throttle function
-export function throttle<T extends (...args: unknown[]) => void>(
+export function throttle<T extends (...args: never[]) => void | Promise<void>>(
   func: T,
   limit: number,
 ): (...args: Parameters<T>) => void {

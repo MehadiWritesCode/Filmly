@@ -11,7 +11,9 @@ import {
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Movie } from "@/types/movie";
+import { TVShow } from "@/types/tv";
 import { tmdbAPI } from "@/lib/api/tmdb";
+import { tmdbTVAPI } from "@/lib/api/tmdb-tv";
 import { debounce } from "@/lib/utils";
 import { IMAGE_BASE_URL, POSTER_SIZES } from "@/lib/constants";
 
@@ -21,12 +23,17 @@ interface SearchBarProps {
   defaultValue?: string;
 }
 
+// A unified suggestion item — either a movie or a TV show
+type SuggestionItem =
+  | { type: "movie"; data: Movie }
+  | { type: "tv"; data: TVShow };
+
 const RECENT_SEARCHES_KEY = "movieflix_recent_searches";
 const MAX_RECENT_SEARCHES = 5;
 
 export default function SearchBar({
   onSearch,
-  placeholder = "Search for movies, actors, genres...",
+  placeholder = "Search for movies, TV shows, actors...",
   defaultValue = "",
 }: SearchBarProps) {
   const router = useRouter();
@@ -34,7 +41,7 @@ export default function SearchBar({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState(defaultValue);
-  const [suggestions, setSuggestions] = useState<Movie[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isFocused, setIsFocused] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -94,6 +101,7 @@ export default function SearchBar({
     });
   };
 
+  // Fetch both movies and TV shows in parallel, then interleave by popularity
   const fetchSuggestions = useCallback(async (searchQuery: string) => {
     if (!searchQuery.trim()) {
       setSuggestions([]);
@@ -102,18 +110,36 @@ export default function SearchBar({
     }
     setIsLoading(true);
     setError(null);
-    const res = await tmdbAPI.searchMovies({ query: searchQuery, page: 1 });
-    if (res.success && res.data) {
-      setSuggestions(res.data.slice(0, 6));
-    } else {
+
+    const [movieRes, tvRes] = await Promise.all([
+      tmdbAPI.searchMovies({ query: searchQuery, page: 1 }),
+      tmdbTVAPI.searchTVShows(searchQuery, 1),
+    ]);
+
+    const movieItems: SuggestionItem[] = movieRes.success
+      ? (movieRes.data || []).map((m) => ({ type: "movie" as const, data: m }))
+      : [];
+    const tvItems: SuggestionItem[] = tvRes.success
+      ? (tvRes.data || []).map((t) => ({ type: "tv" as const, data: t }))
+      : [];
+
+    if (!movieRes.success && !tvRes.success) {
       setSuggestions([]);
-      setError(res.error || "Something went wrong");
+      setError(movieRes.error || tvRes.error || "Something went wrong");
+      setIsLoading(false);
+      return;
     }
+
+    // Merge and sort by popularity, then take top 6
+    const merged = [...movieItems, ...tvItems]
+      .sort((a, b) => b.data.popularity - a.data.popularity)
+      .slice(0, 6);
+
+    setSuggestions(merged);
     setIsLoading(false);
   }, []);
 
-  const debouncedFetch = useRef(debounce(fetchSuggestions, 400)).current;
-
+  const [debouncedFetch] = useState(() => debounce(fetchSuggestions, 400));
   useEffect(() => {
     if (query.trim()) {
       setIsLoading(true);
@@ -138,12 +164,20 @@ export default function SearchBar({
     }
   };
 
-  const goToMovie = (movie: Movie) => {
-    saveRecentSearch(movie.title);
-    setIsOpen(false);
-    setQuery("");
-    inputRef.current?.blur();
-    router.push(`/movies/${movie.id}`);
+  const goToItem = (item: SuggestionItem) => {
+    if (item.type === "movie") {
+      saveRecentSearch(item.data.title);
+      setIsOpen(false);
+      setQuery("");
+      inputRef.current?.blur();
+      router.push(`/movies/${item.data.id}`);
+    } else {
+      saveRecentSearch(item.data.name);
+      setIsOpen(false);
+      setQuery("");
+      inputRef.current?.blur();
+      router.push(`/tv/${item.data.id}`);
+    }
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -175,7 +209,7 @@ export default function SearchBar({
         if (showRecent) {
           goToSearchPage(recentSearches[activeIndex]);
         } else if (showSuggestions) {
-          goToMovie(suggestions[activeIndex]);
+          goToItem(suggestions[activeIndex]);
         }
       }
     } else if (e.key === "Escape") {
@@ -374,54 +408,75 @@ export default function SearchBar({
                 </div>
               ) : suggestions.length === 0 ? (
                 <div className="px-4 py-8 text-center text-sm text-gray-400">
-                  No movies found for &ldquo;{query}&rdquo;
+                  No results found for &ldquo;{query}&rdquo;
                 </div>
               ) : (
                 <>
-                  {suggestions.map((movie, i) => (
-                    <button
-                      key={movie.id}
-                      type="button"
-                      onClick={() => goToMovie(movie)}
-                      onMouseEnter={() => setActiveIndex(i)}
-                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                        activeIndex === i ? "bg-white/10" : "hover:bg-white/5"
-                      }`}
-                    >
-                      <div className="relative w-10 h-14 flex-shrink-0 rounded-md overflow-hidden bg-gray-800">
-                        {movie.poster_path ? (
-                          <Image
-                            src={`${IMAGE_BASE_URL}/${POSTER_SIZES.small}${movie.poster_path}`}
-                            alt={movie.title}
-                            fill
-                            className="object-cover"
-                            sizes="40px"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-lg">
-                            🎬
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-white truncate">
-                          {movie.title}
-                        </p>
-                        <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
-                          <span>
-                            {movie.release_date
-                              ? new Date(movie.release_date).getFullYear()
-                              : "N/A"}
-                          </span>
-                          {movie.vote_average > 0 && (
-                            <span className="flex items-center gap-0.5 text-amber-400">
-                              ★ {movie.vote_average.toFixed(1)}
-                            </span>
+                  {suggestions.map((item, i) => {
+                    const isMovie = item.type === "movie";
+                    const title = isMovie ? item.data.title : item.data.name;
+                    const posterPath = item.data.poster_path;
+                    const dateStr = isMovie
+                      ? item.data.release_date
+                      : (item.data as TVShow).first_air_date;
+                    const rating = item.data.vote_average;
+
+                    return (
+                      <button
+                        key={`${item.type}-${item.data.id}`}
+                        type="button"
+                        onClick={() => goToItem(item)}
+                        onMouseEnter={() => setActiveIndex(i)}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+                          activeIndex === i ? "bg-white/10" : "hover:bg-white/5"
+                        }`}
+                      >
+                        <div className="relative w-10 h-14 flex-shrink-0 rounded-md overflow-hidden bg-gray-800">
+                          {posterPath ? (
+                            <Image
+                              src={`${IMAGE_BASE_URL}/${POSTER_SIZES.small}${posterPath}`}
+                              alt={title}
+                              fill
+                              className="object-cover"
+                              sizes="40px"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-lg">
+                              {isMovie ? "🎬" : "📺"}
+                            </div>
                           )}
                         </div>
-                      </div>
-                    </button>
-                  ))}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-white truncate">
+                              {title}
+                            </p>
+                            <span
+                              className={`flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                                isMovie
+                                  ? "bg-violet-600/20 text-violet-300 border border-violet-500/30"
+                                  : "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                              }`}
+                            >
+                              {isMovie ? "Movie" : "TV"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
+                            <span>
+                              {dateStr
+                                ? new Date(dateStr).getFullYear()
+                                : "N/A"}
+                            </span>
+                            {rating > 0 && (
+                              <span className="flex items-center gap-0.5 text-amber-400">
+                                ★ {rating.toFixed(1)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
 
                   <button
                     type="button"
