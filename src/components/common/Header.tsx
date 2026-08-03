@@ -39,16 +39,27 @@ export default function Header() {
     <header
       className="sticky top-0 z-50 w-full"
       style={{
-        background: "rgba(15, 15, 25, 0.55)",
-        backdropFilter: "blur(24px) saturate(180%)",
-        WebkitBackdropFilter: "blur(24px) saturate(180%)",
-        borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-        boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.06)",
+        // Tinted glass that carries its own color, so it always reads as
+        // "glass" even when the page content behind it is pure black.
+        background:
+          "linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(30, 27, 46, 0.55) 40%, rgba(59, 40, 90, 0.20))",
+        backdropFilter: "blur(20px) saturate(200%)",
+        WebkitBackdropFilter: "blur(20px) saturate(200%)",
+        borderBottom: "1px solid rgba(255, 255, 255, 0.10)",
+        boxShadow:
+          "inset 0 1px 0 0 rgba(255, 255, 255, 0.10), inset 0 0 40px rgba(139, 92, 246, 0.06), 0 4px 24px rgba(0, 0, 0, 0.3)",
       }}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 gap-4">
         <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-xl leading-none">🎬</span>
+          <Image
+            src="/filmly-icon.svg"
+            alt="Filmly"
+            width={28}
+            height={28}
+            className="rounded-[8px]"
+            priority
+          />
           <span className="text-base font-bold tracking-tight gradient-text">
             Filmly
           </span>
@@ -57,8 +68,8 @@ export default function Header() {
         <nav
           className="hidden md:flex items-center gap-1 rounded-full p-1.5"
           style={{
-            background: "rgba(255, 255, 255, 0.05)",
-            border: "1px solid rgba(255, 255, 255, 0.08)",
+            background: "rgba(255, 255, 255, 0.06)",
+            border: "1px solid rgba(255, 255, 255, 0.10)",
           }}
         >
           {navItems.map((item) => (
