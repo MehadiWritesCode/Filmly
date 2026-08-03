@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Header from "@/components/common/Header";
@@ -9,7 +9,8 @@ import { tmdbAPI } from "@/lib/api/tmdb";
 import { IMAGE_BASE_URL, POSTER_SIZES } from "@/lib/constants";
 import Link from "next/link";
 import { MovieDetail, ImageInfo } from "@/types/movie";
-
+import AddToListButton from "@/components/library/AddToListButton";
+import RatingWidget from "@/components/library/RatingWidget";
 export default function MovieDetailsPage() {
   const params = useParams();
   const router = useRouter();
@@ -237,10 +238,13 @@ export default function MovieDetailsPage() {
       {/* Backdrop hero */}
       <section className="relative w-full h-[45vh] md:h-[60vh] overflow-hidden">
         {movie.backdrop_path ? (
-          <img
+          <Image
             src={`https://image.tmdb.org/t/p/w1280${movie.backdrop_path}`}
             alt={movie.title}
-            className="w-full h-full object-cover"
+            fill
+            priority
+            className="object-cover"
+            sizes="100vw"
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-violet-900/40 to-black" />
@@ -426,6 +430,21 @@ export default function MovieDetailsPage() {
             <p className="text-gray-300 leading-relaxed max-w-2xl mx-auto md:mx-0 mb-6">
               {movie.overview || "No overview available."}
             </p>
+
+            {/* Add to List + Rating */}
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 mb-6">
+              <AddToListButton
+                mediaId={movie.id}
+                mediaType="movie"
+                title={movie.title}
+                posterPath={movie.poster_path}
+                voteAverage={movie.vote_average}
+                releaseDate={movie.release_date}
+              />
+            </div>
+            <div className="flex justify-center md:justify-start mb-6">
+              <RatingWidget mediaId={movie.id} mediaType="movie" />
+            </div>
 
             {/* Director / Writers */}
             {(director || writers.length > 0) && (

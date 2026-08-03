@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Header from "@/components/common/Header";
 import TVGrid from "@/components/tv/TVGrid";
+import AddToListButton from "@/components/library/AddToListButton";
+import RatingWidget from "@/components/library/RatingWidget";
 import { tmdbTVAPI } from "@/lib/api/tmdb-tv";
 import { TVShowDetail, Episode } from "@/types/tv";
 import { IMAGE_BASE_URL, POSTER_SIZES } from "@/lib/constants";
@@ -267,6 +269,21 @@ export default function TVDetailsPage() {
             <p className="text-gray-300 leading-relaxed max-w-2xl mx-auto md:mx-0 mb-6">
               {show.overview || "No overview available."}
             </p>
+
+            {/* Add to List + Rating */}
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 mb-6">
+              <AddToListButton
+                mediaId={show.id}
+                mediaType="tv"
+                title={show.name}
+                posterPath={show.poster_path}
+                voteAverage={show.vote_average}
+                releaseDate={show.first_air_date}
+              />
+            </div>
+            <div className="flex justify-center md:justify-start mb-6">
+              <RatingWidget mediaId={show.id} mediaType="tv" />
+            </div>
 
             {/* Creator / Networks */}
             {(show.created_by?.length > 0 || show.networks?.length > 0) && (
