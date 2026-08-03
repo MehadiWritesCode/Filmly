@@ -22,7 +22,6 @@ export default function MovieDetailsPage() {
   const [showAllCast, setShowAllCast] = useState(false);
   const [showTrailer, setShowTrailer] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [isFavorite, setIsFavorite] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(
     new Set(),
   );
@@ -50,35 +49,6 @@ export default function MovieDetailsPage() {
       cancelled = true;
     };
   }, [movieId]);
-
-  // Load favorite state from localStorage
-  useEffect(() => {
-    if (!movie) return;
-    try {
-      const favs: number[] = JSON.parse(
-        localStorage.getItem("favorites") || "[]",
-      );
-      setIsFavorite(favs.includes(movie.id));
-    } catch {
-      setIsFavorite(false);
-    }
-  }, [movie]);
-
-  const toggleFavorite = () => {
-    if (!movie) return;
-    try {
-      const favs: number[] = JSON.parse(
-        localStorage.getItem("favorites") || "[]",
-      );
-      const updated = favs.includes(movie.id)
-        ? favs.filter((id) => id !== movie.id)
-        : [...favs, movie.id];
-      localStorage.setItem("favorites", JSON.stringify(updated));
-      setIsFavorite(!isFavorite);
-    } catch {
-      // localStorage unavailable — ignore
-    }
-  };
 
   const handleShare = async () => {
     if (!movie) return;
@@ -207,7 +177,6 @@ export default function MovieDetailsPage() {
       (providerRegion.buy?.length || 0) > 0);
 
   // Images gallery (backdrops)
-  // Images gallery (backdrops)
   const galleryImages: ImageInfo[] =
     movie.images?.backdrops && movie.images.backdrops.length > 0
       ? movie.images.backdrops.slice(0, 12)
@@ -272,7 +241,7 @@ export default function MovieDetailsPage() {
           Back
         </button>
 
-        {/* Share & Favorite buttons */}
+        {/* Share button */}
         <div className="absolute top-6 right-4 sm:right-6 lg:right-8 flex items-center gap-2">
           <button
             onClick={handleShare}
@@ -297,29 +266,6 @@ export default function MovieDetailsPage() {
                 Link copied!
               </span>
             )}
-          </button>
-          <button
-            onClick={toggleFavorite}
-            aria-label="Toggle favorite"
-            className={`flex items-center justify-center w-10 h-10 rounded-full backdrop-blur-md border transition-colors ${
-              isFavorite
-                ? "bg-pink-500/80 border-pink-400 text-white"
-                : "bg-black/40 border-white/10 text-white hover:bg-black/60"
-            }`}
-          >
-            <svg
-              className="w-4 h-4"
-              fill={isFavorite ? "currentColor" : "none"}
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-              />
-            </svg>
           </button>
         </div>
 

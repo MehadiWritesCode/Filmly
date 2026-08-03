@@ -410,6 +410,10 @@ export default function MyListPage() {
     <div className="min-h-screen">
       <Header />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        <h1 className="text-3xl md:text-4xl font-bold mb-6 bg-gradient-to-r from-violet-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+          My Lists
+        </h1>
+
         {/* Search bar */}
         <div className="mb-10">
           <div
@@ -759,67 +763,74 @@ export default function MyListPage() {
               </button>
 
               {categoriesExpanded && (
-                <div className="absolute left-0 top-full mt-2 w-60 max-w-[80vw] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-sm overflow-hidden divide-y divide-white/[0.06] z-30 shadow-xl">
-                  {isLoadingCategories ? (
-                    <div className="p-3 space-y-2">
-                      {Array.from({ length: 3 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="h-9 rounded-lg bg-white/[0.06] animate-pulse"
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    categories.map((cat) => (
-                      <div key={cat.id} className="flex items-center">
-                        {renamingId === cat.id ? (
-                          <input
-                            autoFocus
-                            value={renameValue}
-                            onChange={(e) => setRenameValue(e.target.value)}
-                            onBlur={() => handleRename(cat.id)}
-                            onKeyDown={(e) =>
-                              e.key === "Enter" && handleRename(cat.id)
-                            }
-                            className="flex-1 h-11 px-4 text-sm bg-transparent text-white focus:outline-none"
+                // Standard mobile dropdown pattern: cap the panel height to a
+                // viewport-relative max and let the LIST portion scroll,
+                // while the "add new list" row stays pinned at the bottom
+                // (outside the scroll area) so it's always reachable.
+                <div className="absolute left-0 top-full mt-2 w-60 max-w-[80vw] max-h-[60vh] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-sm overflow-hidden flex flex-col z-30 shadow-xl">
+                  <div className="overflow-y-auto overscroll-contain divide-y divide-white/[0.06]">
+                    {isLoadingCategories ? (
+                      <div className="p-3 space-y-2">
+                        {Array.from({ length: 3 }).map((_, i) => (
+                          <div
+                            key={i}
+                            className="h-9 rounded-lg bg-white/[0.06] animate-pulse"
                           />
-                        ) : (
+                        ))}
+                      </div>
+                    ) : (
+                      categories.map((cat) => (
+                        <div key={cat.id} className="flex items-center">
+                          {renamingId === cat.id ? (
+                            <input
+                              autoFocus
+                              value={renameValue}
+                              onChange={(e) => setRenameValue(e.target.value)}
+                              onBlur={() => handleRename(cat.id)}
+                              onKeyDown={(e) =>
+                                e.key === "Enter" && handleRename(cat.id)
+                              }
+                              className="flex-1 h-11 px-4 text-sm bg-transparent text-white focus:outline-none"
+                            />
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setActiveCategoryId(cat.id);
+                                setCategoriesExpanded(false);
+                              }}
+                              className={`flex-1 text-left h-11 px-4 text-sm truncate ${
+                                activeCategoryId === cat.id
+                                  ? "text-violet-400 font-semibold"
+                                  : "text-gray-200"
+                              }`}
+                            >
+                              {cat.name}
+                            </button>
+                          )}
                           <button
                             onClick={() => {
-                              setActiveCategoryId(cat.id);
-                              setCategoriesExpanded(false);
+                              setRenamingId(cat.id);
+                              setRenameValue(cat.name);
                             }}
-                            className={`flex-1 text-left h-11 px-4 text-sm truncate ${
-                              activeCategoryId === cat.id
-                                ? "text-violet-400 font-semibold"
-                                : "text-gray-200"
-                            }`}
+                            className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-gray-500"
+                            aria-label="Rename list"
                           >
-                            {cat.name}
+                            ✎
                           </button>
-                        )}
-                        <button
-                          onClick={() => {
-                            setRenamingId(cat.id);
-                            setRenameValue(cat.name);
-                          }}
-                          className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-gray-500"
-                          aria-label="Rename list"
-                        >
-                          ✎
-                        </button>
-                        <button
-                          onClick={() => handleDeleteCategory(cat.id)}
-                          className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-red-400"
-                          aria-label="Delete list"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ))
-                  )}
+                          <button
+                            onClick={() => handleDeleteCategory(cat.id)}
+                            className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-red-400"
+                            aria-label="Delete list"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
 
-                  <div className="flex items-center gap-1.5 p-2">
+                  {/* Pinned footer — always visible, never scrolls away */}
+                  <div className="flex items-center gap-1.5 p-2 border-t border-white/[0.06] bg-black/95 flex-shrink-0">
                     <input
                       type="text"
                       value={newCategoryName}
@@ -977,11 +988,16 @@ function AddToListButtonCompact(props: {
 
   // We reuse AddToListButton's internals via a thin visual wrapper: it
   // already renders a self-contained button + dropdown, we just shrink it.
+  // preventDefault stops the ancestor <Link> from navigating to the detail
+  // page when this control (or anything inside it) is tapped.
   return (
     <div
       ref={wrapperRef}
       className="scale-90 origin-right"
-      onClick={() => onChanged?.()}
+      onClick={(e) => {
+        e.preventDefault();
+        onChanged?.();
+      }}
     >
       <AddToListButton {...rest} compact />
     </div>
@@ -1006,7 +1022,14 @@ function RatingBadge({
   return (
     <div
       className="absolute bottom-2 right-2 z-10"
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        // stopPropagation alone only blocks React's bubbling — it does NOT
+        // stop the native <a> tag (rendered by the parent <Link>) from
+        // following its href. preventDefault is required to actually
+        // cancel that navigation.
+        e.preventDefault();
+        e.stopPropagation();
+      }}
     >
       <button
         onClick={onToggle}
@@ -1073,7 +1096,13 @@ function ProgressBadge({
   return (
     <div
       className="absolute bottom-2 left-2 z-10"
-      onClick={(ev) => ev.stopPropagation()}
+      onClick={(ev) => {
+        // Same fix as RatingBadge: preventDefault is required to stop the
+        // parent <Link>'s native navigation, stopPropagation alone isn't
+        // enough.
+        ev.preventDefault();
+        ev.stopPropagation();
+      }}
     >
       <button
         onClick={onToggle}
