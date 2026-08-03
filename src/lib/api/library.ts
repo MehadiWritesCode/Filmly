@@ -1,5 +1,11 @@
 import { supabase } from "@/lib/supabase/client";
-import { Category, ListItem, Rating, MediaType } from "@/types/library";
+import {
+  Category,
+  ListItem,
+  Rating,
+  WatchProgress,
+  MediaType,
+} from "@/types/library";
 
 export const libraryAPI = {
   // ── Categories ──────────────────────────────
@@ -86,6 +92,14 @@ export const libraryAPI = {
     return { error };
   },
 
+  getAllItemsForUser: async (userId: string) => {
+    const { data, error } = await supabase
+      .from("list_items")
+      .select("*")
+      .eq("user_id", userId);
+    return { data: data as ListItem[] | null, error };
+  },
+
   // ── Ratings ─────────────────────────────────
   getRating: async (userId: string, mediaId: number, mediaType: MediaType) => {
     const { data, error } = await supabase
@@ -98,8 +112,6 @@ export const libraryAPI = {
     return { data: data as Rating | null, error };
   },
 
-  // Fetch ALL of a user's ratings in one call, used to hydrate the
-  // ratings map on the My Lists page (avoids one query per poster).
   getRatingsForUser: async (userId: string) => {
     const { data, error } = await supabase
       .from("ratings")
@@ -142,6 +154,47 @@ export const libraryAPI = {
       .eq("user_id", userId)
       .eq("media_id", mediaId)
       .eq("media_type", mediaType);
+    return { error };
+  },
+
+  // ── Watch progress (TV shows only) ───────────
+  getProgressForUser: async (userId: string) => {
+    const { data, error } = await supabase
+      .from("watch_progress")
+      .select("*")
+      .eq("user_id", userId);
+    return { data: data as WatchProgress[] | null, error };
+  },
+
+  setProgress: async (
+    userId: string,
+    mediaId: number,
+    currentSeason: number,
+    currentEpisode: number,
+  ) => {
+    const { data, error } = await supabase
+      .from("watch_progress")
+      .upsert(
+        {
+          user_id: userId,
+          media_id: mediaId,
+          current_season: currentSeason,
+          current_episode: currentEpisode,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,media_id" },
+      )
+      .select()
+      .single();
+    return { data: data as WatchProgress | null, error };
+  },
+
+  deleteProgress: async (userId: string, mediaId: number) => {
+    const { error } = await supabase
+      .from("watch_progress")
+      .delete()
+      .eq("user_id", userId)
+      .eq("media_id", mediaId);
     return { error };
   },
 };

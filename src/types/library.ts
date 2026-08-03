@@ -29,3 +29,12 @@ export interface Rating {
   created_at: string;
   updated_at: string;
 }
+
+export interface WatchProgress {
+  id: string;
+  user_id: string;
+  media_id: number;
+  current_season: number;
+  current_episode: number;
+  updated_at: string;
+}

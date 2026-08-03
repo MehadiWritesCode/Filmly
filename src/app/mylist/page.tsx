@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import Header from "@/components/common/Header";
@@ -10,7 +10,7 @@ import { libraryAPI } from "@/lib/api/library";
 import { tmdbAPI } from "@/lib/api/tmdb";
 import { tmdbTVAPI } from "@/lib/api/tmdb-tv";
 import { debounce } from "@/lib/utils";
-import { Category, ListItem, MediaType } from "@/types/library";
+import { Category, ListItem, WatchProgress, MediaType } from "@/types/library";
 import { Movie } from "@/types/movie";
 import { TVShow } from "@/types/tv";
 import { IMAGE_BASE_URL, POSTER_SIZES } from "@/lib/constants";
@@ -42,6 +42,16 @@ export default function MyListPage() {
   // ── Personal ratings (private, 1-10) ──────────────────
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [openRatingKey, setOpenRatingKey] = useState<string | null>(null);
+
+  // ── TV watch progress (private, season/episode) ───────
+  const [progress, setProgress] = useState<Record<number, WatchProgress>>({});
+  const [openProgressId, setOpenProgressId] = useState<number | null>(null);
+
+  // ── All items across every category, used for "Coming soon" ──
+  const [allItems, setAllItems] = useState<ListItem[]>([]);
+  const [notifStatus, setNotifStatus] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
 
   // ── Search state ──────────────────────────────
   const [searchQuery, setSearchQuery] = useState("");
@@ -172,6 +182,120 @@ export default function MyListPage() {
     return () => window.removeEventListener("click", close);
   }, [openRatingKey]);
 
+  // ── TV watch progress: load once per signed-in user ────
+  const loadProgress = useCallback(async () => {
+    if (!user) return;
+    const { data } = await libraryAPI.getProgressForUser(user.id);
+    if (data) {
+      const map: Record<number, WatchProgress> = {};
+      data.forEach((p) => (map[p.media_id] = p));
+      setProgress(map);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) loadProgress();
+  }, [user, loadProgress]);
+
+  const handleSetProgress = async (
+    mediaId: number,
+    season: number,
+    episode: number,
+  ) => {
+    if (!user) return;
+    const { data } = await libraryAPI.setProgress(
+      user.id,
+      mediaId,
+      Math.max(1, season),
+      Math.max(1, episode),
+    );
+    if (data) setProgress((prev) => ({ ...prev, [mediaId]: data }));
+    setOpenProgressId(null);
+  };
+
+  const handleClearProgress = async (mediaId: number) => {
+    if (!user) return;
+    await libraryAPI.deleteProgress(user.id, mediaId);
+    setProgress((prev) => {
+      const next = { ...prev };
+      delete next[mediaId];
+      return next;
+    });
+    setOpenProgressId(null);
+  };
+
+  // Close the progress picker on any outside click.
+  useEffect(() => {
+    if (openProgressId === null) return;
+    const close = () => setOpenProgressId(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [openProgressId]);
+
+  // ── Upcoming releases: load every item, regardless of category ─
+  const loadAllItems = useCallback(async () => {
+    if (!user) return;
+    const { data } = await libraryAPI.getAllItemsForUser(user.id);
+    setAllItems(data || []);
+  }, [user]);
+
+  useEffect(() => {
+    if (user) loadAllItems();
+  }, [user, loadAllItems]);
+
+  const daysUntil = (dateStr: string) =>
+    Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000);
+
+  // Anything saved in any list that releases in the next 90 days.
+  const upcomingItems = useMemo(() => {
+    return allItems
+      .filter((i) => {
+        if (!i.release_date) return false;
+        const days = daysUntil(i.release_date);
+        return days >= 0 && days <= 90;
+      })
+      .sort(
+        (a, b) =>
+          new Date(a.release_date!).getTime() -
+          new Date(b.release_date!).getTime(),
+      );
+  }, [allItems]);
+
+  // Check notification support/permission on mount.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setNotifStatus("unsupported");
+      return;
+    }
+    setNotifStatus(Notification.permission);
+  }, []);
+
+  const requestNotificationPermission = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    setNotifStatus(perm);
+  };
+
+  // Fire a one-time-per-day local browser notification for anything
+  // releasing within 2 days. Only works while this tab is open — true
+  // push notifications (app closed) would need a service worker + backend.
+  useEffect(() => {
+    if (notifStatus !== "granted" || upcomingItems.length === 0) return;
+    const seenKey = `release-notif-${new Date().toDateString()}`;
+    if (localStorage.getItem(seenKey)) return;
+
+    const dueSoon = upcomingItems.filter(
+      (i) => daysUntil(i.release_date!) <= 2,
+    );
+    dueSoon.forEach((i) => {
+      const days = daysUntil(i.release_date!);
+      new Notification("Coming soon on your watchlist", {
+        body: `${i.title} — ${days === 0 ? "releases today" : days === 1 ? "releases tomorrow" : `${days} days left`}`,
+      });
+    });
+    if (dueSoon.length > 0) localStorage.setItem(seenKey, "1");
+  }, [notifStatus, upcomingItems]);
+
   const handleCreateCategory = async () => {
     if (!user || !newCategoryName.trim() || isCreating) return;
     setIsCreating(true);
@@ -225,12 +349,14 @@ export default function MyListPage() {
       item.media_type,
     );
     setItems((prev) => prev.filter((i) => i.id !== item.id));
+    setAllItems((prev) => prev.filter((i) => i.id !== item.id));
   };
 
   // Refresh the active category's items after adding something via search
   // (AddToListButton fires its own request; we just re-sync the count/list)
   const handleItemAdded = () => {
     if (activeCategoryId) loadItems(activeCategoryId);
+    loadAllItems();
   };
 
   if (authLoading) {
@@ -372,7 +498,7 @@ export default function MyListPage() {
                   return (
                     <div
                       key={`${result.type}-${result.data.id}`}
-                      className="group"
+                      className="group relative hover:z-20 focus-within:z-20"
                     >
                       <Link
                         href={`/${isMovie ? "movies" : "tv"}/${result.data.id}`}
@@ -439,6 +565,69 @@ export default function MyListPage() {
           </section>
         ) : (
           <>
+            {/* ── Coming soon: upcoming releases across all lists ─────── */}
+            {upcomingItems.length > 0 && (
+              <section className="mb-10">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-sm font-semibold text-gray-300 flex items-center gap-1.5">
+                    🔔 Coming soon
+                  </h2>
+                  {notifStatus !== "unsupported" &&
+                    notifStatus !== "granted" && (
+                      <button
+                        onClick={requestNotificationPermission}
+                        className="text-xs text-violet-400 hover:text-violet-300"
+                      >
+                        Enable release alerts
+                      </button>
+                    )}
+                  {notifStatus === "granted" && (
+                    <span className="text-xs text-gray-500">
+                      Alerts on while this tab is open
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+                  {upcomingItems.map((i) => {
+                    const days = daysUntil(i.release_date!);
+                    const label =
+                      days === 0
+                        ? "Today"
+                        : days === 1
+                          ? "Tomorrow"
+                          : `${days}d`;
+                    return (
+                      <Link
+                        key={i.id}
+                        href={`/${i.media_type === "movie" ? "movies" : "tv"}/${i.media_id}`}
+                        className="flex-shrink-0 w-28"
+                      >
+                        <div className="relative rounded-xl overflow-hidden bg-white/[0.06] border border-white/10 aspect-[2/3]">
+                          {i.poster_path ? (
+                            <Image
+                              src={`${IMAGE_BASE_URL}/${POSTER_SIZES.medium}${i.poster_path}`}
+                              alt={i.title}
+                              fill
+                              className="object-cover"
+                              sizes="112px"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-2xl">
+                              {i.media_type === "movie" ? "🎬" : "📺"}
+                            </div>
+                          )}
+                          <span className="absolute bottom-0 inset-x-0 text-[10px] font-semibold text-center py-1 bg-black/70 text-amber-300">
+                            {label}
+                          </span>
+                        </div>
+                        <p className="text-xs mt-1 truncate">{i.title}</p>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {/* ── Desktop category tabs (unchanged layout) ───────────── */}
             <div className="hidden md:flex flex-wrap items-center gap-2 mb-8">
               {isLoadingCategories ? (
@@ -667,7 +856,10 @@ export default function MyListPage() {
                 {items.map((item) => {
                   const rKey = ratingKey(item.media_type, item.media_id);
                   return (
-                    <div key={item.id} className="group relative">
+                    <div
+                      key={item.id}
+                      className="group relative hover:z-20 focus-within:z-20"
+                    >
                       <Link
                         href={`/${item.media_type === "movie" ? "movies" : "tv"}/${item.media_id}`}
                       >
@@ -706,6 +898,22 @@ export default function MyListPage() {
                               handleSetRating(item.media_type, item.media_id, v)
                             }
                           />
+                          {item.media_type === "tv" && (
+                            <ProgressBadge
+                              season={progress[item.media_id]?.current_season}
+                              episode={progress[item.media_id]?.current_episode}
+                              isOpen={openProgressId === item.media_id}
+                              onToggle={() =>
+                                setOpenProgressId((prev) =>
+                                  prev === item.media_id ? null : item.media_id,
+                                )
+                              }
+                              onSave={(s, e) =>
+                                handleSetProgress(item.media_id, s, e)
+                              }
+                              onClear={() => handleClearProgress(item.media_id)}
+                            />
+                          )}
                         </div>
                         <p className="text-sm font-medium mt-2 truncate">
                           {item.title}
@@ -816,6 +1024,111 @@ function RatingBadge({
               {n}
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Personal watch-progress badge for TV shows ────────────────────────────
+// Sits bottom-left on a poster (mirrors RatingBadge on the bottom-right).
+// Tapping opens a small season/episode stepper; "Save" upserts the row,
+// "Clear" removes it. Numbers aren't validated against TMDB's actual
+// episode count — it's just "where I last left off."
+function ProgressBadge({
+  season,
+  episode,
+  isOpen,
+  onToggle,
+  onSave,
+  onClear,
+}: {
+  season?: number;
+  episode?: number;
+  isOpen: boolean;
+  onToggle: () => void;
+  onSave: (season: number, episode: number) => void;
+  onClear: () => void;
+}) {
+  const [s, setS] = useState(season ?? 1);
+  const [e, setE] = useState(episode ?? 1);
+
+  useEffect(() => {
+    if (isOpen) {
+      setS(season ?? 1);
+      setE(episode ?? 1);
+    }
+  }, [isOpen, season, episode]);
+
+  return (
+    <div
+      className="absolute bottom-2 left-2 z-10"
+      onClick={(ev) => ev.stopPropagation()}
+    >
+      <button
+        onClick={onToggle}
+        className={`h-7 px-2 rounded-full flex items-center justify-center text-[10px] font-bold backdrop-blur-sm transition-colors ${
+          season
+            ? "bg-blue-500/90 text-white"
+            : "bg-black/60 text-white hover:bg-black/80"
+        }`}
+      >
+        {season ? `S${season} · E${episode}` : "▶ Track"}
+      </button>
+      {isOpen && (
+        <div className="absolute bottom-9 left-0 p-3 rounded-xl bg-black/90 border border-white/10 shadow-xl w-[190px] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] text-gray-400">Season</span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setS((v) => Math.max(1, v - 1))}
+                className="w-6 h-6 rounded bg-white/10 text-white text-xs"
+              >
+                −
+              </button>
+              <span className="w-6 text-center text-xs text-white">{s}</span>
+              <button
+                onClick={() => setS((v) => v + 1)}
+                className="w-6 h-6 rounded bg-white/10 text-white text-xs"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] text-gray-400">Episode</span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setE((v) => Math.max(1, v - 1))}
+                className="w-6 h-6 rounded bg-white/10 text-white text-xs"
+              >
+                −
+              </button>
+              <span className="w-6 text-center text-xs text-white">{e}</span>
+              <button
+                onClick={() => setE((v) => v + 1)}
+                className="w-6 h-6 rounded bg-white/10 text-white text-xs"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              onClick={() => onSave(s, e)}
+              className="flex-1 h-7 rounded-full text-[11px] font-semibold bg-blue-600 text-white hover:bg-blue-500"
+            >
+              Save
+            </button>
+            {season ? (
+              <button
+                onClick={onClear}
+                className="h-7 px-2 rounded-full text-[11px] text-red-400 hover:bg-white/10"
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
         </div>
       )}
     </div>
