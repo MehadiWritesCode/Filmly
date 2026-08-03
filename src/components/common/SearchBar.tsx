@@ -222,9 +222,7 @@ export default function SearchBar({
     <div ref={containerRef} className="relative w-full">
       <form onSubmit={handleSubmit}>
         <div
-          className={`flex items-center h-14 rounded-full transition-all duration-200 ${
-            isFocused ? "ring-2 ring-violet-500" : "ring-1 ring-white/10"
-          }`}
+          className="flex items-center h-14 rounded-full ring-1 ring-white/10 transition-colors duration-200"
           style={{
             background: "rgba(255, 255, 255, 0.07)",
             backdropFilter: "blur(20px) saturate(180%)",
@@ -268,6 +266,7 @@ export default function SearchBar({
               setIsFocused(true);
               setIsOpen(true);
             }}
+            onBlur={() => setIsFocused(false)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             className="flex-1 min-w-0 bg-transparent text-sm md:text-base text-white placeholder-gray-500 focus:outline-none"
@@ -303,7 +302,7 @@ export default function SearchBar({
             className="flex-shrink-0 my-2 mr-2 w-10 h-10 rounded-full
                        flex items-center justify-center
                        bg-gradient-to-br from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500
-                       shadow-[0_2px_10px_rgba(139,92,246,0.5)]
+                       shadow-[0_1px_4px_rgba(139,92,246,0.15)]
                        transition-transform duration-200 active:scale-90"
           >
             <svg
