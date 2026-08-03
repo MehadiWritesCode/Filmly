@@ -12,6 +12,7 @@ interface AddToListButtonProps {
   posterPath: string | null;
   voteAverage: number;
   releaseDate: string | null;
+  compact?: boolean;
 }
 
 export default function AddToListButton({
@@ -21,6 +22,7 @@ export default function AddToListButton({
   posterPath,
   voteAverage,
   releaseDate,
+  compact = false,
 }: AddToListButtonProps) {
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
@@ -107,9 +109,13 @@ export default function AddToListButton({
       <button
         disabled
         title="Sign in to save titles to a list"
-        className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-gray-400 bg-white/[0.05] border border-white/10 cursor-not-allowed"
+        className={
+          compact
+            ? "w-7 h-7 flex items-center justify-center rounded-full text-sm text-gray-500 bg-white/[0.05] border border-white/10 cursor-not-allowed"
+            : "flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-gray-400 bg-white/[0.05] border border-white/10 cursor-not-allowed"
+        }
       >
-        + Add to List
+        {compact ? "+" : "+ Add to List"}
       </button>
     );
   }
@@ -118,15 +124,27 @@ export default function AddToListButton({
     <div ref={containerRef} className="relative">
       <button
         onClick={handleToggleOpen}
-        className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors ${
-          selectedIds.size > 0
-            ? "bg-violet-600/30 border border-violet-500/40 text-white"
-            : "bg-white/[0.08] border border-white/[0.12] text-white hover:bg-white/[0.14]"
-        }`}
+        className={
+          compact
+            ? `w-7 h-7 flex-shrink-0 flex items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                selectedIds.size > 0
+                  ? "bg-violet-600 text-white"
+                  : "bg-white/[0.1] border border-white/20 text-white hover:bg-white/20"
+              }`
+            : `flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors ${
+                selectedIds.size > 0
+                  ? "bg-violet-600/30 border border-violet-500/40 text-white"
+                  : "bg-white/[0.08] border border-white/[0.12] text-white hover:bg-white/[0.14]"
+              }`
+        }
       >
-        {selectedIds.size > 0
-          ? `✓ In ${selectedIds.size} list${selectedIds.size > 1 ? "s" : ""}`
-          : "+ Add to List"}
+        {compact
+          ? selectedIds.size > 0
+            ? "✓"
+            : "+"
+          : selectedIds.size > 0
+            ? `✓ In ${selectedIds.size} list${selectedIds.size > 1 ? "s" : ""}`
+            : "+ Add to List"}
       </button>
 
       {isOpen && (
