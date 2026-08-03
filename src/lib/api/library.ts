@@ -98,6 +98,16 @@ export const libraryAPI = {
     return { data: data as Rating | null, error };
   },
 
+  // Fetch ALL of a user's ratings in one call, used to hydrate the
+  // ratings map on the My Lists page (avoids one query per poster).
+  getRatingsForUser: async (userId: string) => {
+    const { data, error } = await supabase
+      .from("ratings")
+      .select("*")
+      .eq("user_id", userId);
+    return { data: data as Rating[] | null, error };
+  },
+
   setRating: async (
     userId: string,
     mediaId: number,

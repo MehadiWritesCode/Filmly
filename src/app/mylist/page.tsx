@@ -10,7 +10,7 @@ import { libraryAPI } from "@/lib/api/library";
 import { tmdbAPI } from "@/lib/api/tmdb";
 import { tmdbTVAPI } from "@/lib/api/tmdb-tv";
 import { debounce } from "@/lib/utils";
-import { Category, ListItem } from "@/types/library";
+import { Category, ListItem, MediaType } from "@/types/library";
 import { Movie } from "@/types/movie";
 import { TVShow } from "@/types/tv";
 import { IMAGE_BASE_URL, POSTER_SIZES } from "@/lib/constants";
@@ -18,6 +18,10 @@ import { IMAGE_BASE_URL, POSTER_SIZES } from "@/lib/constants";
 type SearchResult =
   | { type: "movie"; data: Movie }
   | { type: "tv"; data: TVShow };
+
+// Builds a stable key for the personal-ratings map: "movie:603" etc.
+const ratingKey = (mediaType: MediaType, mediaId: number) =>
+  `${mediaType}:${mediaId}`;
 
 export default function MyListPage() {
   const { user, isLoading: authLoading, signInWithGoogle } = useAuth();
@@ -30,6 +34,14 @@ export default function MyListPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+
+  // ── Mobile-only UI state ──────────────────────────────
+  const [showNewListInput, setShowNewListInput] = useState(false); // desktop compact "+" toggle
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false); // mobile filter-style expand
+
+  // ── Personal ratings (private, 1-10) ──────────────────
+  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [openRatingKey, setOpenRatingKey] = useState<string | null>(null);
 
   // ── Search state ──────────────────────────────
   const [searchQuery, setSearchQuery] = useState("");
@@ -112,6 +124,54 @@ export default function MyListPage() {
     if (activeCategoryId) loadItems(activeCategoryId);
   }, [activeCategoryId, loadItems]);
 
+  // ── Ratings: load once per signed-in user ──────────────
+  const loadRatings = useCallback(async () => {
+    if (!user) return;
+    const { data } = await libraryAPI.getRatingsForUser(user.id);
+    if (data) {
+      const map: Record<string, number> = {};
+      data.forEach((r) => {
+        map[ratingKey(r.media_type, r.media_id)] = r.rating;
+      });
+      setRatings(map);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) loadRatings();
+  }, [user, loadRatings]);
+
+  const handleSetRating = async (
+    mediaType: MediaType,
+    mediaId: number,
+    value: number,
+  ) => {
+    if (!user) return;
+    const key = ratingKey(mediaType, mediaId);
+
+    // Tapping the same rating again clears it.
+    if (ratings[key] === value) {
+      await libraryAPI.deleteRating(user.id, mediaId, mediaType);
+      setRatings((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    } else {
+      await libraryAPI.setRating(user.id, mediaId, mediaType, value);
+      setRatings((prev) => ({ ...prev, [key]: value }));
+    }
+    setOpenRatingKey(null);
+  };
+
+  // Close the rating picker on any outside click.
+  useEffect(() => {
+    if (!openRatingKey) return;
+    const close = () => setOpenRatingKey(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [openRatingKey]);
+
   const handleCreateCategory = async () => {
     if (!user || !newCategoryName.trim() || isCreating) return;
     setIsCreating(true);
@@ -123,6 +183,7 @@ export default function MyListPage() {
       setCategories((prev) => [...prev, data]);
       setActiveCategoryId(data.id);
       setNewCategoryName("");
+      setShowNewListInput(false);
     }
     setIsCreating(false);
   };
@@ -206,6 +267,8 @@ export default function MyListPage() {
   }
 
   const showingSearch = searchQuery.trim().length > 0;
+  const activeCategoryName =
+    categories.find((c) => c.id === activeCategoryId)?.name || "Select a list";
 
   return (
     <div className="min-h-screen">
@@ -304,6 +367,7 @@ export default function MyListPage() {
                   const dateStr = isMovie
                     ? result.data.release_date
                     : (result.data as TVShow).first_air_date;
+                  const rKey = ratingKey(result.type, result.data.id);
 
                   return (
                     <div
@@ -336,6 +400,18 @@ export default function MyListPage() {
                           >
                             {isMovie ? "Movie" : "TV"}
                           </span>
+                          <RatingBadge
+                            value={ratings[rKey]}
+                            isOpen={openRatingKey === rKey}
+                            onToggle={() =>
+                              setOpenRatingKey((prev) =>
+                                prev === rKey ? null : rKey,
+                              )
+                            }
+                            onPick={(v) =>
+                              handleSetRating(result.type, result.data.id, v)
+                            }
+                          />
                         </div>
                       </Link>
                       <p className="text-sm font-medium mt-2 truncate">
@@ -363,8 +439,8 @@ export default function MyListPage() {
           </section>
         ) : (
           <>
-            {/* Category tabs */}
-            <div className="flex flex-wrap items-center gap-2 mb-8">
+            {/* ── Desktop category tabs (unchanged layout) ───────────── */}
+            <div className="hidden md:flex flex-wrap items-center gap-2 mb-8">
               {isLoadingCategories ? (
                 <div className="flex gap-2">
                   {Array.from({ length: 3 }).map((_, i) => (
@@ -417,28 +493,155 @@ export default function MyListPage() {
                 ))
               )}
 
+              {/* Compact "+" new-list control */}
               <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleCreateCategory()}
-                  placeholder="New list..."
-                  className="h-9 w-32 px-3 rounded-full text-sm bg-white/[0.04] border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-violet-500/50"
-                />
-                <button
-                  onClick={handleCreateCategory}
-                  disabled={isCreating || !newCategoryName.trim()}
-                  className="h-9 px-3 rounded-full text-sm font-semibold bg-white/[0.08] border border-white/[0.12] text-white hover:bg-white/[0.14] disabled:opacity-40 transition-colors"
-                >
-                  +
-                </button>
+                {showNewListInput ? (
+                  <>
+                    <input
+                      autoFocus
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) =>
+                        e.key === "Enter" && handleCreateCategory()
+                      }
+                      onBlur={() =>
+                        !newCategoryName.trim() && setShowNewListInput(false)
+                      }
+                      placeholder="List name..."
+                      className="h-9 w-32 px-3 rounded-full text-sm bg-white/[0.04] border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-violet-500/50"
+                    />
+                    <button
+                      onClick={handleCreateCategory}
+                      disabled={isCreating || !newCategoryName.trim()}
+                      className="h-9 w-9 flex-shrink-0 rounded-full text-sm font-semibold bg-violet-600 text-white hover:bg-violet-500 disabled:opacity-40 transition-colors"
+                    >
+                      ✓
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => setShowNewListInput(true)}
+                    className="h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-full text-sm font-semibold bg-white/[0.08] border border-white/[0.12] text-white hover:bg-white/[0.14] transition-colors"
+                    aria-label="New list"
+                  >
+                    +
+                  </button>
+                )}
               </div>
             </div>
 
-            <p className="text-xs text-gray-500 -mt-6 mb-8">
+            <p className="hidden md:block text-xs text-gray-500 -mt-6 mb-8">
               Tip: double-click a list name to rename it.
             </p>
+
+            {/* ── Mobile collapsible list selector ───────────────────── */}
+            <div className="md:hidden mb-8">
+              <button
+                onClick={() => setCategoriesExpanded((v) => !v)}
+                className="w-full h-11 px-4 rounded-2xl flex items-center justify-between bg-white/[0.06] border border-white/10 text-sm font-semibold"
+              >
+                <span className="truncate">{activeCategoryName}</span>
+                <svg
+                  className={`w-4 h-4 text-gray-400 flex-shrink-0 ml-2 transition-transform ${
+                    categoriesExpanded ? "rotate-180" : ""
+                  }`}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              </button>
+
+              {categoriesExpanded && (
+                <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.04] overflow-hidden divide-y divide-white/[0.06]">
+                  {isLoadingCategories ? (
+                    <div className="p-3 space-y-2">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="h-9 rounded-lg bg-white/[0.06] animate-pulse"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    categories.map((cat) => (
+                      <div key={cat.id} className="flex items-center">
+                        {renamingId === cat.id ? (
+                          <input
+                            autoFocus
+                            value={renameValue}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            onBlur={() => handleRename(cat.id)}
+                            onKeyDown={(e) =>
+                              e.key === "Enter" && handleRename(cat.id)
+                            }
+                            className="flex-1 h-11 px-4 text-sm bg-transparent text-white focus:outline-none"
+                          />
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setActiveCategoryId(cat.id);
+                              setCategoriesExpanded(false);
+                            }}
+                            className={`flex-1 text-left h-11 px-4 text-sm truncate ${
+                              activeCategoryId === cat.id
+                                ? "text-violet-400 font-semibold"
+                                : "text-gray-200"
+                            }`}
+                          >
+                            {cat.name}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => {
+                            setRenamingId(cat.id);
+                            setRenameValue(cat.name);
+                          }}
+                          className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-gray-500"
+                          aria-label="Rename list"
+                        >
+                          ✎
+                        </button>
+                        <button
+                          onClick={() => handleDeleteCategory(cat.id)}
+                          className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-red-400"
+                          aria-label="Delete list"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))
+                  )}
+
+                  <div className="flex items-center gap-1.5 p-2">
+                    <input
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) =>
+                        e.key === "Enter" && handleCreateCategory()
+                      }
+                      placeholder="New list name..."
+                      className="flex-1 h-9 px-3 rounded-full text-sm bg-white/[0.04] border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-violet-500/50"
+                    />
+                    <button
+                      onClick={handleCreateCategory}
+                      disabled={isCreating || !newCategoryName.trim()}
+                      className="h-9 px-3 rounded-full text-sm font-semibold bg-violet-600 text-white disabled:opacity-40 transition-colors"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Items grid */}
             {isLoadingItems ? (
@@ -461,60 +664,75 @@ export default function MyListPage() {
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
-                {items.map((item) => (
-                  <div key={item.id} className="group relative">
-                    <Link
-                      href={`/${item.media_type === "movie" ? "movies" : "tv"}/${item.media_id}`}
-                    >
-                      <div className="rounded-2xl overflow-hidden bg-white/[0.06] border border-white/10 aspect-[2/3] relative">
-                        {item.poster_path ? (
-                          <Image
-                            src={`${IMAGE_BASE_URL}/${POSTER_SIZES.medium}${item.poster_path}`}
-                            alt={item.title}
-                            fill
-                            className="object-cover group-hover:scale-105 transition-transform duration-300"
-                            sizes="(max-width: 640px) 50vw, 20vw"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-4xl">
-                            {item.media_type === "movie" ? "🎬" : "📺"}
-                          </div>
-                        )}
-                        <span
-                          className={`absolute top-2 left-2 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                            item.media_type === "movie"
-                              ? "bg-violet-600/60 text-white"
-                              : "bg-blue-600/60 text-white"
-                          }`}
-                        >
-                          {item.media_type === "movie" ? "Movie" : "TV"}
-                        </span>
-                      </div>
-                      <p className="text-sm font-medium mt-2 truncate">
-                        {item.title}
-                      </p>
-                      <div className="flex items-center gap-2 text-xs text-gray-400">
-                        <span>
-                          {item.release_date
-                            ? new Date(item.release_date).getFullYear()
-                            : "N/A"}
-                        </span>
-                        {item.vote_average ? (
-                          <span className="text-amber-400">
-                            ★ {item.vote_average.toFixed(1)}
+                {items.map((item) => {
+                  const rKey = ratingKey(item.media_type, item.media_id);
+                  return (
+                    <div key={item.id} className="group relative">
+                      <Link
+                        href={`/${item.media_type === "movie" ? "movies" : "tv"}/${item.media_id}`}
+                      >
+                        <div className="rounded-2xl overflow-hidden bg-white/[0.06] border border-white/10 aspect-[2/3] relative">
+                          {item.poster_path ? (
+                            <Image
+                              src={`${IMAGE_BASE_URL}/${POSTER_SIZES.medium}${item.poster_path}`}
+                              alt={item.title}
+                              fill
+                              className="object-cover group-hover:scale-105 transition-transform duration-300"
+                              sizes="(max-width: 640px) 50vw, 20vw"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-4xl">
+                              {item.media_type === "movie" ? "🎬" : "📺"}
+                            </div>
+                          )}
+                          <span
+                            className={`absolute top-2 left-2 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                              item.media_type === "movie"
+                                ? "bg-violet-600/60 text-white"
+                                : "bg-blue-600/60 text-white"
+                            }`}
+                          >
+                            {item.media_type === "movie" ? "Movie" : "TV"}
                           </span>
-                        ) : null}
-                      </div>
-                    </Link>
-                    <button
-                      onClick={() => handleRemoveItem(item)}
-                      className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-red-500/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                      aria-label="Remove from list"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
+                          <RatingBadge
+                            value={ratings[rKey]}
+                            isOpen={openRatingKey === rKey}
+                            onToggle={() =>
+                              setOpenRatingKey((prev) =>
+                                prev === rKey ? null : rKey,
+                              )
+                            }
+                            onPick={(v) =>
+                              handleSetRating(item.media_type, item.media_id, v)
+                            }
+                          />
+                        </div>
+                        <p className="text-sm font-medium mt-2 truncate">
+                          {item.title}
+                        </p>
+                        <div className="flex items-center gap-2 text-xs text-gray-400">
+                          <span>
+                            {item.release_date
+                              ? new Date(item.release_date).getFullYear()
+                              : "N/A"}
+                          </span>
+                          {item.vote_average ? (
+                            <span className="text-amber-400">
+                              ★ {item.vote_average.toFixed(1)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </Link>
+                      <button
+                        onClick={() => handleRemoveItem(item)}
+                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-red-500/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        aria-label="Remove from list"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </>
@@ -548,6 +766,58 @@ function AddToListButtonCompact(props: {
       onClick={() => onChanged?.()}
     >
       <AddToListButton {...rest} compact />
+    </div>
+  );
+}
+
+// ── Personal rating badge (private, 1-10) ─────────────────────────────────
+// Sits bottom-right on a poster. Tapping opens a 1-10 grid picker; tapping
+// the same number again clears the rating. Nothing here is shown to anyone
+// but the signed-in user — it's not written back to vote_average/TMDB.
+function RatingBadge({
+  value,
+  isOpen,
+  onToggle,
+  onPick,
+}: {
+  value?: number;
+  isOpen: boolean;
+  onToggle: () => void;
+  onPick: (v: number) => void;
+}) {
+  return (
+    <div
+      className="absolute bottom-2 right-2 z-10"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        onClick={onToggle}
+        className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold backdrop-blur-sm transition-colors ${
+          value
+            ? "bg-amber-500/90 text-black"
+            : "bg-black/60 text-white hover:bg-black/80"
+        }`}
+        aria-label="Rate this"
+      >
+        {value ?? "★"}
+      </button>
+      {isOpen && (
+        <div className="absolute bottom-9 right-0 grid grid-cols-5 gap-1 p-2 rounded-xl bg-black/90 border border-white/10 shadow-xl w-[168px]">
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              onClick={() => onPick(n)}
+              className={`w-7 h-7 rounded-md text-xs font-semibold flex items-center justify-center transition-colors ${
+                value === n
+                  ? "bg-amber-500 text-black"
+                  : "bg-white/[0.08] text-gray-200 hover:bg-white/[0.16]"
+              }`}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
