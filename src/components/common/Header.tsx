@@ -120,10 +120,10 @@ export default function Header() {
           {isLoading ? (
             <div className="w-9 h-9 rounded-full bg-white/[0.06] animate-pulse" />
           ) : user ? (
-            <div ref={userMenuRef} className="relative">
+            <div ref={userMenuRef} className="relative flex items-center">
               <button
                 onClick={() => setUserMenuOpen((v) => !v)}
-                className="w-9 h-9 rounded-full overflow-hidden border border-white/20 hover:border-white/40 transition-colors"
+                className="flex items-center justify-center w-9 h-9 rounded-full overflow-hidden border border-white/20 hover:border-white/40 transition-colors"
                 aria-label="User menu"
               >
                 {user.user_metadata?.avatar_url ? (
@@ -132,7 +132,7 @@ export default function Header() {
                     alt={user.user_metadata?.full_name || "User"}
                     width={36}
                     height={36}
-                    className="object-cover w-full h-full"
+                    className="block object-cover w-full h-full"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-violet-600/40 text-sm font-semibold">

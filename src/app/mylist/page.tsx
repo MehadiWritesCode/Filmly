@@ -38,6 +38,7 @@ export default function MyListPage() {
   // ── Mobile-only UI state ──────────────────────────────
   const [showNewListInput, setShowNewListInput] = useState(false); // desktop compact "+" toggle
   const [categoriesExpanded, setCategoriesExpanded] = useState(false); // mobile filter-style expand
+  const mobileListSelectorRef = useRef<HTMLDivElement>(null);
 
   // ── Personal ratings (private, 1-10) ──────────────────
   const [ratings, setRatings] = useState<Record<string, number>>({});
@@ -173,6 +174,15 @@ export default function MyListPage() {
     }
     setOpenRatingKey(null);
   };
+
+  // Close the mobile list-selector panel on any outside click, since it
+  // now floats over content instead of pushing it down.
+  useEffect(() => {
+    if (!categoriesExpanded) return;
+    const close = () => setCategoriesExpanded(false);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [categoriesExpanded]);
 
   // Close the rating picker on any outside click.
   useEffect(() => {
@@ -724,15 +734,19 @@ export default function MyListPage() {
               Tip: double-click a list name to rename it.
             </p>
 
-            {/* ── Mobile collapsible list selector ───────────────────── */}
-            <div className="md:hidden mb-8">
+            {/* ── Mobile collapsible list selector (compact chip) ─────── */}
+            <div
+              ref={mobileListSelectorRef}
+              className="md:hidden mb-8 relative inline-block"
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 onClick={() => setCategoriesExpanded((v) => !v)}
-                className="w-full h-11 px-4 rounded-2xl flex items-center justify-between bg-white/[0.06] border border-white/10 text-sm font-semibold"
+                className="inline-flex items-center gap-2 h-9 pl-4 pr-3 rounded-full bg-white/[0.06] border border-white/10 text-sm font-semibold max-w-[70vw]"
               >
                 <span className="truncate">{activeCategoryName}</span>
                 <svg
-                  className={`w-4 h-4 text-gray-400 flex-shrink-0 ml-2 transition-transform ${
+                  className={`w-3.5 h-3.5 text-gray-400 flex-shrink-0 transition-transform ${
                     categoriesExpanded ? "rotate-180" : ""
                   }`}
                   fill="none"
@@ -749,7 +763,7 @@ export default function MyListPage() {
               </button>
 
               {categoriesExpanded && (
-                <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.04] overflow-hidden divide-y divide-white/[0.06]">
+                <div className="absolute left-0 top-full mt-2 w-60 max-w-[80vw] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-sm overflow-hidden divide-y divide-white/[0.06] z-30 shadow-xl">
                   {isLoadingCategories ? (
                     <div className="p-3 space-y-2">
                       {Array.from({ length: 3 }).map((_, i) => (

@@ -16,7 +16,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "MovieFlix - Discover Movies & TV Shows",
+  title: "Filmly - Discover Movies & TV Shows",
   description:
     "Explore millions of movies and TV shows with detailed information, ratings from IMDB, reviews, cast, and more. Your ultimate movie database.",
   keywords: [
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
     "actor information",
     "movie database",
   ],
-  authors: [{ name: "MovieFlix Team" }],
-  creator: "MovieFlix",
-  publisher: "MovieFlix",
+  authors: [{ name: "Filmly Team" }],
+  creator: "Filmly",
+  publisher: "Filmly",
   robots: {
     index: true,
     follow: true,
@@ -43,9 +43,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://movieflix.app",
-    siteName: "MovieFlix",
-    title: "MovieFlix - Discover Movies & TV Shows",
+    url: "https://Filmly.app",
+    siteName: "Filmly",
+    title: "Filmly - Discover Movies & TV Shows",
     description:
       "Explore millions of movies and TV shows with detailed information, ratings, and more.",
     images: [
@@ -53,13 +53,13 @@ export const metadata: Metadata = {
         url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "MovieFlix - Movie Database",
+        alt: "Filmly - Movie Database",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "MovieFlix - Discover Movies & TV Shows",
+    title: "Filmly - Discover Movies & TV Shows",
     description:
       "Explore millions of movies and TV shows with detailed information, ratings, and more.",
     images: ["/twitter-image.jpg"],
