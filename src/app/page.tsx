@@ -170,12 +170,12 @@ export default function Home() {
   const [trendingLoading, setTrendingLoading] = useState(true);
 
   // Filter & Sort Logic
-  const filterAndSortData = (
-    data: Movie[] | TVShow[],
+  const filterAndSortData = <T extends Movie | TVShow>(
+    data: T[],
     genres: number[],
     sort: SortOption,
     isMovie: boolean,
-  ): Movie[] | TVShow[] => {
+  ): T[] => {
     let filtered = [...data];
 
     if (genres.length > 0) {
