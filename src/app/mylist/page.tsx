@@ -271,6 +271,14 @@ export default function MyListPage() {
       );
   }, [allItems]);
 
+  const sortedItems = useMemo(() => {
+    return [...items].sort((a, b) => {
+      const ra = ratings[ratingKey(a.media_type, a.media_id)] ?? -1;
+      const rb = ratings[ratingKey(b.media_type, b.media_id)] ?? -1;
+      return rb - ra;
+    });
+  }, [items, ratings]);
+
   // Check notification support/permission on mount.
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) {
@@ -410,10 +418,6 @@ export default function MyListPage() {
     <div className="min-h-screen">
       <Header />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-        <h1 className="text-3xl md:text-4xl font-bold mb-6 bg-gradient-to-r from-violet-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-          My Lists
-        </h1>
-
         {/* Search bar */}
         <div className="mb-10">
           <div
@@ -763,91 +767,102 @@ export default function MyListPage() {
               </button>
 
               {categoriesExpanded && (
-                // Standard mobile dropdown pattern: cap the panel height to a
-                // viewport-relative max and let the LIST portion scroll,
-                // while the "add new list" row stays pinned at the bottom
-                // (outside the scroll area) so it's always reachable.
-                <div className="absolute left-0 top-full mt-2 w-60 max-w-[80vw] max-h-[60vh] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-sm overflow-hidden flex flex-col z-30 shadow-xl">
-                  <div className="overflow-y-auto overscroll-contain divide-y divide-white/[0.06]">
-                    {isLoadingCategories ? (
-                      <div className="p-3 space-y-2">
-                        {Array.from({ length: 3 }).map((_, i) => (
-                          <div
-                            key={i}
-                            className="h-9 rounded-lg bg-white/[0.06] animate-pulse"
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      categories.map((cat) => (
-                        <div key={cat.id} className="flex items-center">
-                          {renamingId === cat.id ? (
-                            <input
-                              autoFocus
-                              value={renameValue}
-                              onChange={(e) => setRenameValue(e.target.value)}
-                              onBlur={() => handleRename(cat.id)}
-                              onKeyDown={(e) =>
-                                e.key === "Enter" && handleRename(cat.id)
-                              }
-                              className="flex-1 h-11 px-4 text-sm bg-transparent text-white focus:outline-none"
+                // FIXED: Use fixed positioning for mobile to center on viewport,
+                // not absolute positioning which breaks with scaled parents
+                <div className="fixed inset-0 md:hidden z-50 flex items-end">
+                  {/* Overlay to close on tap */}
+                  <div
+                    className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+                    onClick={() => setCategoriesExpanded(false)}
+                  />
+
+                  {/* Modal panel slides up from bottom */}
+                  <div className="relative w-full bg-black/95 border-t border-white/10 rounded-t-2xl overflow-hidden flex flex-col max-h-[80vh]">
+                    {/* Scrollable list of categories */}
+                    <div className="overflow-y-auto overscroll-contain divide-y divide-white/[0.06] flex-1">
+                      {isLoadingCategories ? (
+                        <div className="p-3 space-y-2">
+                          {Array.from({ length: 3 }).map((_, i) => (
+                            <div
+                              key={i}
+                              className="h-9 rounded-lg bg-white/[0.06] animate-pulse"
                             />
-                          ) : (
+                          ))}
+                        </div>
+                      ) : (
+                        categories.map((cat) => (
+                          <div
+                            key={cat.id}
+                            className="flex items-center border-b border-white/[0.06] last:border-b-0"
+                          >
+                            {renamingId === cat.id ? (
+                              <input
+                                autoFocus
+                                value={renameValue}
+                                onChange={(e) => setRenameValue(e.target.value)}
+                                onBlur={() => handleRename(cat.id)}
+                                onKeyDown={(e) =>
+                                  e.key === "Enter" && handleRename(cat.id)
+                                }
+                                className="flex-1 h-11 px-4 text-sm bg-transparent text-white focus:outline-none"
+                              />
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setActiveCategoryId(cat.id);
+                                  setCategoriesExpanded(false);
+                                }}
+                                className={`flex-1 text-left h-11 px-4 text-sm truncate font-medium ${
+                                  activeCategoryId === cat.id
+                                    ? "text-violet-400"
+                                    : "text-gray-200"
+                                }`}
+                              >
+                                {cat.name}
+                              </button>
+                            )}
                             <button
                               onClick={() => {
-                                setActiveCategoryId(cat.id);
-                                setCategoriesExpanded(false);
+                                setRenamingId(cat.id);
+                                setRenameValue(cat.name);
                               }}
-                              className={`flex-1 text-left h-11 px-4 text-sm truncate ${
-                                activeCategoryId === cat.id
-                                  ? "text-violet-400 font-semibold"
-                                  : "text-gray-200"
-                              }`}
+                              className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-gray-500"
+                              aria-label="Rename list"
                             >
-                              {cat.name}
+                              ✎
                             </button>
-                          )}
-                          <button
-                            onClick={() => {
-                              setRenamingId(cat.id);
-                              setRenameValue(cat.name);
-                            }}
-                            className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-gray-500"
-                            aria-label="Rename list"
-                          >
-                            ✎
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCategory(cat.id)}
-                            className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-red-400"
-                            aria-label="Delete list"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                            <button
+                              onClick={() => handleDeleteCategory(cat.id)}
+                              className="w-10 h-11 flex-shrink-0 flex items-center justify-center text-red-400"
+                              aria-label="Delete list"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
 
-                  {/* Pinned footer — always visible, never scrolls away */}
-                  <div className="flex items-center gap-1.5 p-2 border-t border-white/[0.06] bg-black/95 flex-shrink-0">
-                    <input
-                      type="text"
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      onKeyDown={(e) =>
-                        e.key === "Enter" && handleCreateCategory()
-                      }
-                      placeholder="New list name..."
-                      className="flex-1 h-9 px-3 rounded-full text-sm bg-white/[0.04] border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-violet-500/50"
-                    />
-                    <button
-                      onClick={handleCreateCategory}
-                      disabled={isCreating || !newCategoryName.trim()}
-                      className="h-9 px-3 rounded-full text-sm font-semibold bg-violet-600 text-white disabled:opacity-40 transition-colors"
-                    >
-                      Add
-                    </button>
+                    {/* Pinned footer — always visible at bottom */}
+                    <div className="flex items-center gap-2 p-3 border-t border-white/[0.06] bg-black/95 flex-shrink-0">
+                      <input
+                        type="text"
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        onKeyDown={(e) =>
+                          e.key === "Enter" && handleCreateCategory()
+                        }
+                        placeholder="New list..."
+                        className="flex-1 h-9 px-3 rounded-full text-sm bg-white/[0.04] border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-violet-500/50"
+                      />
+                      <button
+                        onClick={handleCreateCategory}
+                        disabled={isCreating || !newCategoryName.trim()}
+                        className="h-9 px-4 rounded-full text-sm font-semibold bg-violet-600 text-white disabled:opacity-40 transition-colors flex-shrink-0"
+                      >
+                        Add
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -874,7 +889,7 @@ export default function MyListPage() {
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
-                {items.map((item) => {
+                {sortedItems.map((item) => {
                   const rKey = ratingKey(item.media_type, item.media_id);
                   return (
                     <div
@@ -984,30 +999,24 @@ function AddToListButtonCompact(props: {
   onChanged?: () => void;
 }) {
   const { onChanged, ...rest } = props;
-  const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // We reuse AddToListButton's internals via a thin visual wrapper: it
-  // already renders a self-contained button + dropdown, we just shrink it.
   // preventDefault stops the ancestor <Link> from navigating to the detail
   // page when this control (or anything inside it) is tapped.
+  // isMobileCard tells AddToListButton to use centered modals on mobile.
   return (
     <div
-      ref={wrapperRef}
-      className="scale-90 origin-right"
       onClick={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         onChanged?.();
       }}
     >
-      <AddToListButton {...rest} compact />
+      <AddToListButton {...rest} compact isMobileCard={true} />
     </div>
   );
 }
 
 // ── Personal rating badge (private, 1-10) ─────────────────────────────────
-// Sits bottom-right on a poster. Tapping opens a 1-10 grid picker; tapping
-// the same number again clears the rating. Nothing here is shown to anyone
-// but the signed-in user — it's not written back to vote_average/TMDB.
 function RatingBadge({
   value,
   isOpen,
@@ -1043,21 +1052,45 @@ function RatingBadge({
         {value ?? "★"}
       </button>
       {isOpen && (
-        <div className="absolute bottom-9 right-0 grid grid-cols-5 gap-1 p-2 rounded-xl bg-black/90 border border-white/10 shadow-xl w-[168px]">
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button
-              key={n}
-              onClick={() => onPick(n)}
-              className={`w-7 h-7 rounded-md text-xs font-semibold flex items-center justify-center transition-colors ${
-                value === n
-                  ? "bg-amber-500 text-black"
-                  : "bg-white/[0.08] text-gray-200 hover:bg-white/[0.16]"
-              }`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
+        <>
+          {/* mobile: fixed bottom sheet */}
+          <div
+            className="md:hidden fixed inset-0 z-50 flex items-end"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            <div className="absolute inset-0 bg-black/40" onClick={onToggle} />
+            <div className="relative w-full bg-black/95 border-t border-white/10 rounded-t-2xl p-4">
+              <p className="text-sm text-gray-300 mb-3">Rate this</p>
+              <div className="grid grid-cols-5 gap-2">
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => onPick(n)}
+                    className={`h-10 rounded-md text-sm font-semibold ${value === n ? "bg-amber-500 text-black" : "bg-white/[0.08] text-gray-200"}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* desktop: existing absolute popup */}
+          <div className="hidden md:grid absolute bottom-9 right-0 grid-cols-5 gap-1 p-2 rounded-xl bg-black/90 border border-white/10 shadow-xl w-[168px]">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <button
+                key={n}
+                onClick={() => onPick(n)}
+                className={`w-7 h-7 rounded-md text-xs font-semibold ${value === n ? "bg-amber-500 text-black" : "bg-white/[0.08] text-gray-200"}`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

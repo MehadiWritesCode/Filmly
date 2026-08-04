@@ -179,7 +179,7 @@ export default function Home() {
   };
 
   const heroMovie = trendingMovies[0];
-  const sectionPad = "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12";
+  const sectionPad = "max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-8 md:py-12";
 
   return (
     <div className="min-h-screen">
@@ -309,7 +309,7 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="bg-gradient-to-b from-black via-black to-black px-2">
+      <div className="bg-gradient-to-b from-black via-black to-black">
         {/* Movies | TV Shows Tabs */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
           <div

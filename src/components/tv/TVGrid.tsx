@@ -23,7 +23,7 @@ export default function TVGrid({
   className = "",
 }: TVGridProps) {
   const gridColsClass =
-    "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
+    "grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
 
   return (
     <div className={`space-y-8 ${className}`}>
@@ -37,7 +37,7 @@ export default function TVGrid({
       )}
 
       {isLoading && shows.length === 0 ? (
-        <div className={`grid ${gridColsClass} gap-6`}>
+        <div className={`grid ${gridColsClass} gap-2 sm:gap-4 md:gap-6`}>
           {Array.from({ length: loadingCount }).map((_, i) => (
             <div
               key={i}
