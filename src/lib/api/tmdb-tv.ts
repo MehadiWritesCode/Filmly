@@ -1,6 +1,6 @@
 import axios from "axios";
 import { TVShow, TVShowDetail, SeasonDetail } from "../../types/tv";
-import { ApiResponse, TMDBResponse } from "../../types/movie";
+import { ApiResponse, TMDBResponse, Genre } from "../../types/movie";
 
 const TMDB_API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
@@ -24,6 +24,20 @@ interface TVListResponse {
   results: TVShow[];
   total_pages: number;
   total_results: number;
+}
+
+interface TVGenreListResponse {
+  genres: Genre[];
+}
+
+interface DiscoverTVParams {
+  page?: number;
+  sort_by?: string;
+  with_genres?: string;
+  with_networks?: string;
+  "first_air_date.gte"?: string;
+  "first_air_date.lte"?: string;
+  "vote_average.gte"?: number;
 }
 
 export const tmdbTVAPI = {
@@ -102,6 +116,31 @@ export const tmdbTVAPI = {
         params: { query, page },
       });
       return { success: true, data: response.data.results };
+    } catch (error) {
+      return { success: false, error: handleError(error) };
+    }
+  },
+
+  // Discover TV shows with filters/sorting (used for "upcoming" tab)
+  discoverTVShows: async (
+    params: DiscoverTVParams,
+  ): Promise<ApiResponse<TVShow[]>> => {
+    try {
+      const response = await tmdbClient.get<TVListResponse>("/discover/tv", {
+        params,
+      });
+      return { success: true, data: response.data.results };
+    } catch (error) {
+      return { success: false, error: handleError(error) };
+    }
+  },
+
+  // TV genre list
+  getTVGenres: async (): Promise<ApiResponse<Genre[]>> => {
+    try {
+      const response =
+        await tmdbClient.get<TVGenreListResponse>("/genre/tv/list");
+      return { success: true, data: response.data.genres };
     } catch (error) {
       return { success: false, error: handleError(error) };
     }

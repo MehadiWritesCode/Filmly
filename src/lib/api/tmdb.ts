@@ -32,6 +32,23 @@ const handleError = (error: unknown): string => {
   return error instanceof Error ? error.message : "An error occurred";
 };
 
+// Params for discoverMovies — mirrors TMDB's /discover/movie query params
+export interface DiscoverMoviesParams {
+  page?: number;
+  sort_by?:
+    | "popularity.desc"
+    | "vote_average.desc"
+    | "release_date.desc"
+    | "release_date.asc"
+    | "original_title.asc";
+  with_genres?: string;
+  "primary_release_date.gte"?: string;
+  "primary_release_date.lte"?: string;
+  "vote_average.gte"?: number;
+  "vote_count.gte"?: number; // filters out 0-vote noise from top-rated sorts
+  with_companies?: string;
+}
+
 export const tmdbAPI = {
   // Get popular movies
   getPopularMovies: async (page = 1): Promise<ApiResponse<Movie[]>> => {
@@ -181,6 +198,29 @@ export const tmdbAPI = {
         "/genre/movie/list",
       );
       return { success: true, data: response.data.genres };
+    } catch (error) {
+      return { success: false, error: handleError(error) };
+    }
+  },
+
+  // Discover movies with genre/year/rating filters and custom sort
+  discoverMovies: async (
+    params: DiscoverMoviesParams,
+  ): Promise<ApiResponse<Movie[]>> => {
+    try {
+      const response = await tmdbClient.get<TMDBResponse>("/discover/movie", {
+        params: {
+          page: params.page ?? 1,
+          sort_by: params.sort_by ?? "popularity.desc",
+          with_genres: params.with_genres,
+          with_companies: params.with_companies,
+          "primary_release_date.gte": params["primary_release_date.gte"],
+          "primary_release_date.lte": params["primary_release_date.lte"],
+          "vote_average.gte": params["vote_average.gte"],
+          "vote_count.gte": params["vote_count.gte"] ?? 20,
+        },
+      });
+      return { success: true, data: response.data.results };
     } catch (error) {
       return { success: false, error: handleError(error) };
     }

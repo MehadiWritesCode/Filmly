@@ -37,7 +37,7 @@ export default function TVGrid({
       )}
 
       {isLoading && shows.length === 0 ? (
-        <div className={`grid ${gridColsClass} gap-2 sm:gap-4 md:gap-6`}>
+        <div className={`grid ${gridColsClass} gap-3 sm:gap-4 md:gap-6`}>
           {Array.from({ length: loadingCount }).map((_, i) => (
             <div
               key={i}
@@ -47,7 +47,7 @@ export default function TVGrid({
           ))}
         </div>
       ) : shows.length > 0 ? (
-        <div className={`grid ${gridColsClass} gap-4 md:gap-6`}>
+        <div className={`grid ${gridColsClass} gap-3 sm:gap-4 md:gap-6`}>
           {shows.map((show) => (
             <TVCard key={show.id} show={show} />
           ))}

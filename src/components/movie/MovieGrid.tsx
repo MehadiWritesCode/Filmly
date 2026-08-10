@@ -45,7 +45,7 @@ export default function MovieGrid({
 
       {/* Loading State — was .skeleton */}
       {isLoading && movies.length === 0 ? (
-        <div className={`grid ${gridColsClass} gap-2 sm:gap-4 md:gap-6`}>
+        <div className={`grid ${gridColsClass} gap-3 sm:gap-4 md:gap-6`}>
           {Array.from({ length: loadingCount }).map((_, i) => (
             <div
               key={i}
@@ -56,7 +56,7 @@ export default function MovieGrid({
         </div>
       ) : movies.length > 0 ? (
         // Movies Grid — dropped .animate-fade-in / .animate-slide-up (custom keyframes no longer defined)
-        <div className={`grid ${gridColsClass} gap-4 md:gap-6`}>
+        <div className={`grid ${gridColsClass} gap-3 sm:gap-4 md:gap-6`}>
           {movies.map((movie) => (
             <MovieCard key={movie.id} movie={movie} />
           ))}

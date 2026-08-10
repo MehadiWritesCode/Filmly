@@ -17,7 +17,6 @@ export default function Header() {
     { href: "/", label: "Home" },
     { href: "/popular", label: "Popular" },
     { href: "/upcoming", label: "Upcoming" },
-    { href: "/top-rated", label: "Top Rated" },
   ];
 
   const isActive = (href: string) => pathname === href;

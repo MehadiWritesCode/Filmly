@@ -48,11 +48,16 @@ export default function MyListPage() {
   const [progress, setProgress] = useState<Record<number, WatchProgress>>({});
   const [openProgressId, setOpenProgressId] = useState<number | null>(null);
 
-  // ── All items across every category, used for "Coming soon" ──
+  // ── All items across every category, used for "Coming soon" AND
+  // for per-category counts in the list switchers ──────────────────
   const [allItems, setAllItems] = useState<ListItem[]>([]);
   const [notifStatus, setNotifStatus] = useState<
     NotificationPermission | "unsupported"
   >("default");
+
+  // ── Move-to-list picker (works from both grid views) ─────────────
+  const [moveTarget, setMoveTarget] = useState<ListItem | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
 
   // ── Search state ──────────────────────────────
   const [searchQuery, setSearchQuery] = useState("");
@@ -192,6 +197,14 @@ export default function MyListPage() {
     return () => window.removeEventListener("click", close);
   }, [openRatingKey]);
 
+  // Close the move-to-list picker on any outside click.
+  useEffect(() => {
+    if (!moveTarget) return;
+    const close = () => setMoveTarget(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [moveTarget]);
+
   // ── TV watch progress: load once per signed-in user ────
   const loadProgress = useCallback(async () => {
     if (!user) return;
@@ -269,6 +282,17 @@ export default function MyListPage() {
           new Date(a.release_date!).getTime() -
           new Date(b.release_date!).getTime(),
       );
+  }, [allItems]);
+
+  // NEW: per-category item counts, derived from allItems so both the
+  // desktop tabs and the mobile sheet can show "List name (12)".
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    allItems.forEach((i) => {
+      if (!i.category_id) return;
+      counts[i.category_id] = (counts[i.category_id] || 0) + 1;
+    });
+    return counts;
   }, [allItems]);
 
   const sortedItems = useMemo(() => {
@@ -370,6 +394,37 @@ export default function MyListPage() {
     setAllItems((prev) => prev.filter((i) => i.id !== item.id));
   };
 
+  // NEW: move an item from its current category into a different one.
+  // Built from the primitives already on libraryAPI (remove + create-item)
+  // rather than assuming a dedicated "move" endpoint exists.
+  const handleMoveItem = async (item: ListItem, targetCategoryId: string) => {
+    if (!user || targetCategoryId === item.category_id || isMoving) return;
+    setIsMoving(true);
+    try {
+      await libraryAPI.addToCategory(targetCategoryId, {
+        media_id: item.media_id,
+        media_type: item.media_type,
+        title: item.title,
+        poster_path: item.poster_path,
+        vote_average: item.vote_average,
+        release_date: item.release_date,
+      });
+      await libraryAPI.removeFromCategory(
+        item.category_id,
+        item.media_id,
+        item.media_type,
+      );
+
+      // Update the currently-viewed grid.
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      // Refresh the full item list so counts + "Coming soon" stay accurate.
+      loadAllItems();
+    } finally {
+      setIsMoving(false);
+      setMoveTarget(null);
+    }
+  };
+
   // Refresh the active category's items after adding something via search
   // (AddToListButton fires its own request; we just re-sync the count/list)
   const handleItemAdded = () => {
@@ -413,6 +468,9 @@ export default function MyListPage() {
   const showingSearch = searchQuery.trim().length > 0;
   const activeCategoryName =
     categories.find((c) => c.id === activeCategoryId)?.name || "Select a list";
+  const activeCategoryCount = activeCategoryId
+    ? categoryCounts[activeCategoryId] || 0
+    : 0;
 
   return (
     <div className="min-h-screen">
@@ -642,7 +700,7 @@ export default function MyListPage() {
               </section>
             )}
 
-            {/* ── Desktop category tabs (unchanged layout) ───────────── */}
+            {/* ── Desktop category tabs (now with item counts) ───────── */}
             <div className="hidden md:flex flex-wrap items-center gap-2 mb-8">
               {isLoadingCategories ? (
                 <div className="flex gap-2">
@@ -681,6 +739,15 @@ export default function MyListPage() {
                         }`}
                       >
                         {cat.name}
+                        <span
+                          className={`ml-1.5 text-xs ${
+                            activeCategoryId === cat.id
+                              ? "text-white/70"
+                              : "text-gray-500"
+                          }`}
+                        >
+                          {categoryCounts[cat.id] || 0}
+                        </span>
                       </button>
                     )}
                     {activeCategoryId === cat.id && renamingId !== cat.id && (
@@ -738,7 +805,7 @@ export default function MyListPage() {
               Tip: double-click a list name to rename it.
             </p>
 
-            {/* ── Mobile collapsible list selector (compact chip) ─────── */}
+            {/* ── Mobile collapsible list selector (compact chip, now with count) ─── */}
             <div
               ref={mobileListSelectorRef}
               className="md:hidden mb-8 relative inline-block"
@@ -749,6 +816,9 @@ export default function MyListPage() {
                 className="inline-flex items-center gap-2 h-9 pl-4 pr-3 rounded-full bg-white/[0.06] border border-white/10 text-sm font-semibold max-w-[70vw]"
               >
                 <span className="truncate">{activeCategoryName}</span>
+                <span className="text-xs text-gray-400">
+                  {activeCategoryCount}
+                </span>
                 <svg
                   className={`w-3.5 h-3.5 text-gray-400 flex-shrink-0 transition-transform ${
                     categoriesExpanded ? "rotate-180" : ""
@@ -812,13 +882,16 @@ export default function MyListPage() {
                                   setActiveCategoryId(cat.id);
                                   setCategoriesExpanded(false);
                                 }}
-                                className={`flex-1 text-left h-11 px-4 text-sm truncate font-medium ${
+                                className={`flex-1 text-left h-11 px-4 text-sm truncate font-medium flex items-center gap-2 ${
                                   activeCategoryId === cat.id
                                     ? "text-violet-400"
                                     : "text-gray-200"
                                 }`}
                               >
-                                {cat.name}
+                                <span className="truncate">{cat.name}</span>
+                                <span className="text-xs text-gray-500 flex-shrink-0">
+                                  {categoryCounts[cat.id] || 0}
+                                </span>
                               </button>
                             )}
                             <button
@@ -967,13 +1040,103 @@ export default function MyListPage() {
                           ) : null}
                         </div>
                       </Link>
+
+                      {/* Move-to-list shortcut — always visible on mobile,
+                          hover-reveal on desktop, mirrors the remove button. */}
                       <button
-                        onClick={() => handleRemoveItem(item)}
-                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-red-500/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setMoveTarget((prev) =>
+                            prev?.id === item.id ? null : item,
+                          );
+                        }}
+                        className="absolute top-2 right-9 w-6 h-6 rounded-full bg-black/60 hover:bg-violet-500/80 text-white text-[11px] flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                        aria-label="Move to another list"
+                      >
+                        ⇄
+                      </button>
+
+                      {/* Remove button — always visible on mobile (no hover
+                          state there), hover-reveal on desktop as before. */}
+                      <button
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleRemoveItem(item);
+                        }}
+                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-red-500/80 text-white text-xs flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                         aria-label="Remove from list"
                       >
                         ✕
                       </button>
+
+                      {/* Move-to-list picker */}
+                      {moveTarget?.id === item.id && (
+                        <div
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                        >
+                          {/* mobile: bottom sheet */}
+                          <div className="md:hidden fixed inset-0 z-50 flex items-end">
+                            <div
+                              className="absolute inset-0 bg-black/40"
+                              onClick={() => setMoveTarget(null)}
+                            />
+                            <div className="relative w-full bg-black/95 border-t border-white/10 rounded-t-2xl p-4 max-h-[70vh] overflow-y-auto">
+                              <p className="text-sm text-gray-300 mb-3">
+                                Move &ldquo;{item.title}&rdquo; to
+                              </p>
+                              <div className="space-y-1">
+                                {categories
+                                  .filter((c) => c.id !== item.category_id)
+                                  .map((c) => (
+                                    <button
+                                      key={c.id}
+                                      disabled={isMoving}
+                                      onClick={() => handleMoveItem(item, c.id)}
+                                      className="w-full text-left h-11 px-3 rounded-lg text-sm text-gray-200 bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-40 transition-colors flex items-center justify-between"
+                                    >
+                                      <span className="truncate">{c.name}</span>
+                                      <span className="text-xs text-gray-500">
+                                        {categoryCounts[c.id] || 0}
+                                      </span>
+                                    </button>
+                                  ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* desktop: small dropdown */}
+                          <div className="hidden md:block absolute top-9 right-9 w-[180px] max-h-64 overflow-y-auto p-1.5 rounded-xl bg-black/90 border border-white/10 shadow-xl">
+                            <p className="text-[11px] text-gray-500 px-2 py-1">
+                              Move to...
+                            </p>
+                            {categories
+                              .filter((c) => c.id !== item.category_id)
+                              .map((c) => (
+                                <button
+                                  key={c.id}
+                                  disabled={isMoving}
+                                  onClick={() => handleMoveItem(item, c.id)}
+                                  className="w-full text-left h-8 px-2 rounded-md text-xs text-gray-200 hover:bg-white/[0.1] disabled:opacity-40 transition-colors flex items-center justify-between"
+                                >
+                                  <span className="truncate">{c.name}</span>
+                                  <span className="text-[10px] text-gray-500">
+                                    {categoryCounts[c.id] || 0}
+                                  </span>
+                                </button>
+                              ))}
+                            {categories.length <= 1 && (
+                              <p className="text-[11px] text-gray-500 px-2 py-1">
+                                No other lists yet
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
