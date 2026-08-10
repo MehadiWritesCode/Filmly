@@ -266,8 +266,9 @@ export default function MyListPage() {
     if (user) loadAllItems();
   }, [user, loadAllItems]);
 
-  const daysUntil = (dateStr: string) =>
-    Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000);
+  const daysUntil = useCallback((dateStr: string) => {
+    return Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000);
+  }, []);
 
   // Anything saved in any list that releases in the next 90 days.
   const upcomingItems = useMemo(() => {
@@ -394,14 +395,13 @@ export default function MyListPage() {
     setAllItems((prev) => prev.filter((i) => i.id !== item.id));
   };
 
-  // NEW: move an item from its current category into a different one.
-  // Built from the primitives already on libraryAPI (remove + create-item)
-  // rather than assuming a dedicated "move" endpoint exists.
   const handleMoveItem = async (item: ListItem, targetCategoryId: string) => {
     if (!user || targetCategoryId === item.category_id || isMoving) return;
     setIsMoving(true);
     try {
-      await libraryAPI.addToCategory(targetCategoryId, {
+      await libraryAPI.addToCategory({
+        user_id: user.id,
+        category_id: targetCategoryId,
         media_id: item.media_id,
         media_type: item.media_type,
         title: item.title,
@@ -415,9 +415,7 @@ export default function MyListPage() {
         item.media_type,
       );
 
-      // Update the currently-viewed grid.
       setItems((prev) => prev.filter((i) => i.id !== item.id));
-      // Refresh the full item list so counts + "Coming soon" stay accurate.
       loadAllItems();
     } finally {
       setIsMoving(false);

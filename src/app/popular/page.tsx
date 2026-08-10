@@ -3,10 +3,13 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Header from "@/components/common/Header";
 import MovieGrid from "@/components/movie/MovieGrid";
-import { Movie } from "@/types/movie";
+import { Movie, Genre } from "@/types/movie";
+import { TVShow } from "@/types/tv";
 import { tmdbAPI } from "@/lib/api/tmdb";
+import { tmdbTVAPI } from "@/lib/api/tmdb-tv";
 import { debounce } from "@/lib/utils";
-import { Genre } from "@/types/movie";
+
+type MediaTab = "movie" | "tv";
 
 type SortValue =
   | "popularity.desc"
@@ -24,31 +27,152 @@ const SORT_OPTIONS: { value: SortValue; label: string }[] = [
 ];
 
 const SORT_SUBTITLES: Record<SortValue, string> = {
-  "popularity.desc": "Trending movies everyone is watching",
-  "vote_average.desc": "The highest-rated movies right now",
-  "release_date.desc": "Freshly released movies",
+  "popularity.desc": "Trending titles everyone is watching",
+  "vote_average.desc": "The highest-rated titles right now",
+  "release_date.desc": "Freshly released titles",
   "release_date.asc": "Starting from the earliest releases",
-  "original_title.asc": "Every movie, alphabetically",
+  "original_title.asc": "Every title, alphabetically",
 };
 
 const RATING_OPTIONS = [0, 6, 7, 8, 9];
 
+// TMDB network IDs — used with `with_networks` on /discover/tv.
+const NETWORKS: { id: number; name: string }[] = [
+  { id: 213, name: "Netflix" },
+  { id: 49, name: "HBO" },
+  { id: 2739, name: "Disney+" },
+  { id: 1024, name: "Amazon Prime Video" },
+  { id: 2552, name: "Apple TV+" },
+  { id: 453, name: "Hulu" },
+  { id: 4330, name: "Paramount+" },
+  { id: 3353, name: "Peacock" },
+  { id: 88, name: "Cartoon Network" },
+  { id: 56, name: "Cartoon Network Studios" },
+  { id: 71, name: "The CW" },
+  { id: 6, name: "NBC" },
+  { id: 2, name: "ABC" },
+  { id: 16, name: "CBS" },
+  { id: 19, name: "FOX" },
+  { id: 174, name: "AMC" },
+  { id: 4, name: "BBC One" },
+  { id: 332, name: "ITV" },
+  { id: 84, name: "Adult Swim" },
+  { id: 359, name: "Nickelodeon" },
+  { id: 13, name: "Comedy Central" },
+  { id: 67, name: "Showtime" },
+  { id: 318, name: "Starz" },
+  { id: 1968, name: "History" },
+  { id: 34, name: "TBS" },
+  { id: 34294, name: "Crunchyroll" },
+  { id: 98, name: "NHK" },
+  { id: 2703, name: "ZDF" },
+  { id: 883, name: "Discovery Channel" },
+  { id: 21, name: "Syfy" },
+];
+
+// TMDB production company IDs — used with `with_companies` on /discover/movie.
+const COMPANIES: { id: number; name: string }[] = [
+  { id: 2, name: "Walt Disney Pictures" },
+  { id: 3, name: "Pixar" },
+  { id: 420, name: "Marvel Studios" },
+  { id: 1, name: "Lucasfilm" },
+  { id: 174, name: "Warner Bros. Pictures" },
+  { id: 9993, name: "DC Studios" },
+  { id: 33, name: "Universal Pictures" },
+  { id: 4, name: "Paramount Pictures" },
+  { id: 34, name: "Sony Pictures" },
+  { id: 5, name: "Columbia Pictures" },
+  { id: 25, name: "20th Century Studios" },
+  { id: 41077, name: "Netflix" },
+  { id: 7295, name: "Amazon Studios" },
+  { id: 127928, name: "20th Century Animation" },
+  { id: 21, name: "Metro-Goldwyn-Mayer" },
+  { id: 1632, name: "Lionsgate" },
+  { id: 923, name: "Legendary Pictures" },
+  { id: 12, name: "New Line Cinema" },
+  { id: 7, name: "DreamWorks Animation" },
+  { id: 521, name: "DreamWorks Pictures" },
+  { id: 6704, name: "Blumhouse Productions" },
+  { id: 491, name: "Studio Ghibli" },
+  { id: 882, name: "Village Roadshow Pictures" },
+  { id: 14, name: "Miramax" },
+  { id: 41, name: "Working Title Films" },
+  { id: 10146, name: "Focus Features" },
+  { id: 3172, name: "A24" },
+  { id: 508, name: "Regency Enterprises" },
+  { id: 6125, name: "Walt Disney Animation Studios" },
+  { id: 61, name: "Fox Searchlight Pictures" },
+];
+
+// Normalizes Movie and TVShow into one shape MovieGrid can render.
+type GridItem = {
+  id: number;
+  title: string;
+  poster_path: string | null;
+  release_date: string;
+  vote_average: number;
+  popularity: number;
+  media_type: MediaTab;
+};
+
+function normalizeMovie(m: Movie): GridItem {
+  return {
+    id: m.id,
+    title: m.title,
+    poster_path: m.poster_path,
+    release_date: m.release_date,
+    vote_average: m.vote_average,
+    popularity: m.popularity,
+    media_type: "movie",
+  };
+}
+
+function normalizeTV(t: TVShow): GridItem {
+  return {
+    id: t.id,
+    title: t.name,
+    poster_path: t.poster_path,
+    release_date: t.first_air_date,
+    vote_average: t.vote_average,
+    popularity: t.popularity,
+    media_type: "tv",
+  };
+}
+
 export default function PopularPage() {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [page, setPage] = useState(1);
+  const [activeTab, setActiveTab] = useState<MediaTab>("movie");
+
+  // Each tab keeps its own results/pagination so switching tabs doesn't
+  // discard progress or refetch unnecessarily.
+  const [moviesState, setMoviesState] = useState<{
+    items: GridItem[];
+    page: number;
+    hasMore: boolean;
+  }>({ items: [], page: 1, hasMore: true });
+  const [tvState, setTvState] = useState<{
+    items: GridItem[];
+    page: number;
+    hasMore: boolean;
+  }>({ items: [], page: 1, hasMore: true });
+
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // ── Genres for the filter chips ────────────────────────────
-  const [genres, setGenres] = useState<Genre[]>([]);
+  // ── Genres (movie + TV genre lists differ on TMDB) ─────────
+  const [movieGenres, setMovieGenres] = useState<Genre[]>([]);
+  const [tvGenres, setTvGenres] = useState<Genre[]>([]);
 
   useEffect(() => {
     tmdbAPI.getGenres().then((res) => {
-      if (res.success && res.data) setGenres(res.data);
+      if (res.success && res.data) setMovieGenres(res.data);
+    });
+    tmdbTVAPI.getTVGenres().then((res) => {
+      if (res.success && res.data) setTvGenres(res.data);
     });
   }, []);
+
+  const genres = activeTab === "movie" ? movieGenres : tvGenres;
 
   // ── Search ──────────────────────────────────────────────
   const [searchInput, setSearchInput] = useState("");
@@ -64,8 +188,8 @@ export default function PopularPage() {
     debouncedSetQuery(searchInput);
   }, [searchInput, debouncedSetQuery]);
 
-  // ── Filters & sort (disabled while actively searching, since TMDB's
-  // search endpoint doesn't support genre/rating/sort filtering) ───────
+  // ── Filters & sort — kept per active tab, since genre id spaces
+  // differ between movies and TV ─────────────────────
   const [sortBy, setSortBy] = useState<SortValue>("popularity.desc");
   const [selectedGenres, setSelectedGenres] = useState<number[]>([]);
   const [minRating, setMinRating] = useState(0);
@@ -74,6 +198,12 @@ export default function PopularPage() {
   const [yearFrom, setYearFrom] = useState("");
   const [yearTo, setYearTo] = useState("");
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+
+  // Studio (movie) / Network (TV) filter — single-select dropdown.
+  // Empty string means "Any".
+  const [selectedProviderId, setSelectedProviderId] = useState<string>("");
+  const providerOptions = activeTab === "movie" ? COMPANIES : NETWORKS;
+  const providerLabel = activeTab === "movie" ? "Studio" : "Network";
 
   useEffect(() => {
     const t = setTimeout(() => setYearFrom(yearFromInput.trim()), 500);
@@ -96,12 +226,14 @@ export default function PopularPage() {
     minRating > 0 ||
     yearFrom !== "" ||
     yearTo !== "" ||
+    selectedProviderId !== "" ||
     sortBy !== "popularity.desc";
 
   const activeFilterCount =
     selectedGenres.length +
     (minRating > 0 ? 1 : 0) +
     (yearFrom !== "" || yearTo !== "" ? 1 : 0) +
+    (selectedProviderId !== "" ? 1 : 0) +
     (sortBy !== "popularity.desc" ? 1 : 0);
 
   const clearFilters = () => {
@@ -112,6 +244,17 @@ export default function PopularPage() {
     setYearToInput("");
     setYearFrom("");
     setYearTo("");
+    setSelectedProviderId("");
+  };
+
+  // Switching tabs resets search/filters, since genre ids and studio/network
+  // id spaces differ between movies and TV.
+  const handleTabChange = (tab: MediaTab) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    setSearchInput("");
+    setSearchQuery("");
+    clearFilters();
   };
 
   // ── Fetching ──────────────────────────────────────────────
@@ -122,64 +265,119 @@ export default function PopularPage() {
       setError(null);
 
       const trimmedQuery = searchQuery.trim();
-      const res = trimmedQuery
-        ? await tmdbAPI.searchMovies({ query: trimmedQuery, page: pageNum })
-        : await tmdbAPI.discoverMovies({
-            page: pageNum,
-            sort_by: sortBy,
-            with_genres: selectedGenres.length
-              ? selectedGenres.join(",")
-              : undefined,
-            "primary_release_date.gte": yearFrom
-              ? `${yearFrom}-01-01`
-              : undefined,
-            "primary_release_date.lte": yearTo ? `${yearTo}-12-31` : undefined,
-            "vote_average.gte": minRating > 0 ? minRating : undefined,
-          });
 
-      if (res.success && res.data) {
-        setMovies((prev) => (replace ? res.data! : [...prev, ...res.data!]));
-        setHasMore(res.data.length > 0);
-        setPage(pageNum);
+      let items: GridItem[] = [];
+      let success = false;
+      let errMsg = "";
+
+      if (activeTab === "movie") {
+        const res = trimmedQuery
+          ? await tmdbAPI.searchMovies({ query: trimmedQuery, page: pageNum })
+          : await tmdbAPI.discoverMovies({
+              page: pageNum,
+              sort_by: sortBy,
+              with_genres: selectedGenres.length
+                ? selectedGenres.join(",")
+                : undefined,
+              with_companies: selectedProviderId || undefined,
+              "primary_release_date.gte": yearFrom
+                ? `${yearFrom}-01-01`
+                : undefined,
+              "primary_release_date.lte": yearTo
+                ? `${yearTo}-12-31`
+                : undefined,
+              "vote_average.gte": minRating > 0 ? minRating : undefined,
+            });
+        success = res.success;
+        errMsg = res.error || "";
+        items = res.data ? res.data.map(normalizeMovie) : [];
+      } else {
+        const res = trimmedQuery
+          ? await tmdbTVAPI.searchTVShows(trimmedQuery, pageNum)
+          : await tmdbTVAPI.discoverTVShows({
+              page: pageNum,
+              sort_by: sortBy,
+              with_genres: selectedGenres.length
+                ? selectedGenres.join(",")
+                : undefined,
+              with_networks: selectedProviderId || undefined,
+              "first_air_date.gte": yearFrom ? `${yearFrom}-01-01` : undefined,
+              "first_air_date.lte": yearTo ? `${yearTo}-12-31` : undefined,
+              "vote_average.gte": minRating > 0 ? minRating : undefined,
+            });
+        success = res.success;
+        errMsg = res.error || "";
+        items = res.data ? res.data.map(normalizeTV) : [];
+      }
+
+      if (success) {
+        const setState = activeTab === "movie" ? setMoviesState : setTvState;
+        setState((prev) => ({
+          items: replace ? items : [...prev.items, ...items],
+          page: pageNum,
+          hasMore: items.length > 0,
+        }));
         setError(null);
       } else {
-        setError(res.error || "Could not load movies");
-        if (replace) setMovies([]);
-        setHasMore(false);
+        setError(errMsg || "Could not load titles");
+        if (replace) {
+          const setState = activeTab === "movie" ? setMoviesState : setTvState;
+          setState((prev) => ({ ...prev, items: [], hasMore: false }));
+        }
       }
       setIsLoading(false);
       setIsLoadingMore(false);
     },
-    [searchQuery, sortBy, selectedGenres, minRating, yearFrom, yearTo],
+    [
+      activeTab,
+      searchQuery,
+      sortBy,
+      selectedGenres,
+      minRating,
+      yearFrom,
+      yearTo,
+      selectedProviderId,
+    ],
   );
 
-  // Refetch from page 1 whenever search, filters, or sort change.
+  // Refetch page 1 whenever tab, search, filters, or sort change.
   useEffect(() => {
-    setMovies([]);
-    setHasMore(true);
+    const setState = activeTab === "movie" ? setMoviesState : setTvState;
+    setState((prev) => ({ ...prev, items: [], page: 1, hasMore: true }));
     fetchPage(1, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, sortBy, selectedGenres, minRating, yearFrom, yearTo]);
+  }, [
+    activeTab,
+    searchQuery,
+    sortBy,
+    selectedGenres,
+    minRating,
+    yearFrom,
+    yearTo,
+    selectedProviderId,
+  ]);
+
+  const current = activeTab === "movie" ? moviesState : tvState;
 
   // ── Infinite scroll ───────────────────────────────────────
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!hasMore || isLoading || isLoadingMore) return;
+    if (!current.hasMore || isLoading || isLoadingMore) return;
     const el = sentinelRef.current;
     if (!el) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          fetchPage(page + 1, false);
+          fetchPage(current.page + 1, false);
         }
       },
       { rootMargin: "600px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, isLoadingMore, page, fetchPage]);
+  }, [current.hasMore, current.page, isLoading, isLoadingMore, fetchPage]);
 
   const title = isSearching
     ? "Search results"
@@ -188,10 +386,32 @@ export default function PopularPage() {
     ? `Showing matches for "${searchQuery.trim()}"`
     : SORT_SUBTITLES[sortBy];
 
+  // MovieGrid expects Movie[]; GridItem carries everything it reads
+  // (id, title, poster_path, release_date, vote_average) so this cast
+  // is safe for both movies and TV shows.
+  const gridMovies = current.items as unknown as Movie[];
+
   return (
     <div className="min-h-screen">
       <Header />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        {/* Movies / TV Shows tabs */}
+        <div className="flex items-center gap-2 mb-6">
+          {(["movie", "tv"] as MediaTab[]).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => handleTabChange(tab)}
+              className={`h-9 px-4 rounded-full text-sm font-semibold transition-colors ${
+                activeTab === tab
+                  ? "bg-violet-600 text-white"
+                  : "bg-white/[0.06] border border-white/10 text-gray-300 hover:bg-white/[0.1]"
+              }`}
+            >
+              {tab === "movie" ? "Movies" : "TV Shows"}
+            </button>
+          ))}
+        </div>
+
         {/* Search bar */}
         <div className="mb-6">
           <div
@@ -220,7 +440,11 @@ export default function PopularPage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search movies..."
+              placeholder={
+                activeTab === "movie"
+                  ? "Search movies..."
+                  : "Search TV shows..."
+              }
               className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none pr-4"
             />
             {searchInput && (
@@ -305,6 +529,37 @@ export default function PopularPage() {
                     className="bg-gray-900"
                   >
                     {opt.label}
+                  </option>
+                ))}
+              </select>
+              <svg
+                className="w-3 h-3 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
+            </div>
+
+            {/* Studio / Network */}
+            <div className="relative">
+              <select
+                value={selectedProviderId}
+                onChange={(e) => setSelectedProviderId(e.target.value)}
+                className="h-9 pl-4 pr-8 rounded-full text-sm font-semibold bg-white/[0.06] border border-white/10 text-gray-200 appearance-none focus:outline-none focus:border-violet-500/50 cursor-pointer"
+              >
+                <option value="" className="bg-gray-900">
+                  Any {providerLabel.toLowerCase()}
+                </option>
+                {providerOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="bg-gray-900">
+                    {opt.name}
                   </option>
                 ))}
               </select>
@@ -429,6 +684,31 @@ export default function PopularPage() {
                   </div>
                 </div>
 
+                {/* Studio / Network */}
+                <div>
+                  <p className="text-xs font-semibold text-gray-400 mb-2">
+                    {providerLabel}
+                  </p>
+                  <select
+                    value={selectedProviderId}
+                    onChange={(e) => setSelectedProviderId(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg text-sm bg-white/[0.04] border border-white/10 text-white focus:outline-none focus:border-violet-500/50"
+                  >
+                    <option value="" className="bg-gray-900">
+                      Any {providerLabel.toLowerCase()}
+                    </option>
+                    {providerOptions.map((opt) => (
+                      <option
+                        key={opt.id}
+                        value={opt.id}
+                        className="bg-gray-900"
+                      >
+                        {opt.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* Rating */}
                 <div>
                   <p className="text-xs font-semibold text-gray-400 mb-2">
@@ -518,18 +798,18 @@ export default function PopularPage() {
         )}
 
         {/* ── Results ────────────────────────────────────────────── */}
-        {error && movies.length === 0 ? (
+        {error && current.items.length === 0 ? (
           <div className="py-20 flex flex-col items-center text-center">
             <div className="text-6xl mb-4">🎬</div>
             <p className="text-xl text-gray-300">{error}</p>
           </div>
-        ) : !isLoading && movies.length === 0 ? (
+        ) : !isLoading && current.items.length === 0 ? (
           <div className="py-20 flex flex-col items-center text-center">
             <div className="text-6xl mb-4">🔍</div>
             <p className="text-xl text-gray-300 mb-2">
               {isSearching
-                ? "No movies found"
-                : "No movies match these filters"}
+                ? "No titles found"
+                : "No titles match these filters"}
             </p>
             <p className="text-sm text-gray-500 mb-6">
               {isSearching
@@ -548,14 +828,14 @@ export default function PopularPage() {
         ) : (
           <>
             <MovieGrid
-              movies={movies}
+              movies={gridMovies}
               isLoading={isLoading}
               title={title}
               subtitle={subtitle}
             />
 
             {/* Infinite scroll sentinel + trailing loader */}
-            {!isLoading && hasMore && movies.length > 0 && (
+            {!isLoading && current.hasMore && current.items.length > 0 && (
               <div ref={sentinelRef} className="flex justify-center py-10">
                 {isLoadingMore && (
                   <div className="w-6 h-6 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin" />
@@ -563,7 +843,7 @@ export default function PopularPage() {
               </div>
             )}
 
-            {!isLoading && !hasMore && movies.length > 0 && (
+            {!isLoading && !current.hasMore && current.items.length > 0 && (
               <p className="text-center text-xs text-gray-600 py-10">
                 You&apos;ve reached the end of the list.
               </p>
