@@ -1,3 +1,13 @@
+/*
+ * Filmly - Movie & TV Show Discovery Application
+ * Copyright (C) 2026 Md. Mehadi Hasan
+ *
+ * Licensed under GNU AGPL-3.0-only.
+ * See LICENSE and NOTICE for details.
+ *
+ * Original Author: Md. Mehadi Hasan
+ */
+
 "use client";
 import { useRouter } from "next/navigation";
 import Header from "@/components/common/Header";

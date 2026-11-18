@@ -6,6 +6,20 @@ A modern, full-stack movie & TV show discovery app. Browse trending titles, dive
 
 ---
 
+## Copyright & License
+
+Copyright © 2026 Md. Mehadi Hasan.
+
+Licensed under the GNU Affero General Public License v3.0
+(AGPL-3.0-only).
+
+- [Full License](./LICENSE)
+- [Copyright & Attribution Notice](./NOTICE)
+
+Original authorship and attribution notices must be preserved.
+Modified versions must identify their modifications and must not
+misrepresent themselves as the original Filmly project.
+
 ## ✨ Features
 
 ### Discover
@@ -68,7 +82,7 @@ A modern, full-stack movie & TV show discovery app. Browse trending titles, dive
 ### Installation
 
 ```bash
-git clone https://github.com/<your-username>/filmly.git
+git clone https://github.com/MehadiWritesCode/filmly.git
 cd filmly
 npm install
 ```
