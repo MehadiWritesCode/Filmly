@@ -1,5 +1,9 @@
 "use client";
 
+// Copyright (c) 2026 Md. Mehadi Hasan
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under AGPL-3.0 Section 7 apply; see the NOTICE file.
+
 import { MediaTab } from "@/types/upcoming";
 
 type Props = {

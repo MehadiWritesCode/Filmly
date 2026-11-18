@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Md. Mehadi Hasan
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under AGPL-3.0 Section 7 apply; see the NOTICE file.
+
 export default function OfflinePage() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center bg-black">

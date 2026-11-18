@@ -1,4 +1,8 @@
 "use client";
+// Copyright (c) 2026 Md. Mehadi Hasan
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under AGPL-3.0 Section 7 apply; see the NOTICE file.
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Movie } from "../types/movie";
 import { TVShow } from "../types/tv";
