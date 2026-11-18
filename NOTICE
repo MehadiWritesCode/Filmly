@@ -2,43 +2,57 @@
 
 Copyright © 2026 Md. Mehadi Hasan
 
-Filmly is an original software project created by **Md. Mehadi Hasan**.
+Filmly is an original software project created by
+**Md. Mehadi Hasan**.
 
-## 1. Original Authorship
+## 1. License
 
-The original source code and original project structure of Filmly were created by Md. Mehadi Hasan.
+Filmly is licensed under the GNU Affero General Public License,
+version 3 (AGPL-3.0-only). The full license text is in the `LICENSE` file.
 
-The original author retains copyright ownership of their original contributions, subject to the GNU Affero General Public License v3.0.
+This NOTICE contains additional terms under Section 7 of the AGPL-3.0,
+limited to attribution, origin, and naming requirements. The text of the
+AGPL-3.0 itself is unchanged.
 
-## 2. Preservation of Attribution
+## 2. Additional Terms (AGPL-3.0, Section 7)
 
-In accordance with Section 7(b) of the GNU Affero General Public License v3.0, the following reasonable attribution requirements apply to the original Filmly material:
+### 2.1 Preservation of notices and attribution (Section 7(b))
 
-- All original copyright notices must be preserved.
-- All existing author attribution notices must remain intact.
-- This NOTICE file must accompany copies and modified versions of the project.
-- The original author must be credited in the project's documentation and appropriate legal notices.
+Anyone who copies or conveys this work, in original or modified form, must:
 
-## 3. Modified Versions and Authorship
+- preserve all copyright notices and author attributions in the source files;
+- include this NOTICE file with every copy or modified version;
+- preserve the author attribution "Md. Mehadi Hasan" in the project's
+  documentation (e.g. README) and in the Appropriate Legal Notices
+  displayed by the work, where it has such a user interface.
 
-In accordance with Section 7(c) of the GNU Affero General Public License v3.0:
+### 2.2 Origin and modified versions (Section 7(c))
 
-- Modified versions must clearly identify that modifications have been made.
-- Modified versions must not misrepresent themselves as the original, unmodified Filmly project.
-- No person may falsely claim to be the original creator or copyright holder of Filmly's original code.
-- Modifiers must not imply that Md. Mehadi Hasan created, maintains, or endorses their modified version without permission.
+- Modified versions must be marked in a reasonable way as different from
+  the original version, stating that they were modified.
+- No one may misrepresent the origin of this work or claim to be the
+  original author or copyright holder of the original Filmly code.
 
-## 4. Attribution Information
+### 2.3 Use of the author's name for publicity (Section 7(d))
 
-**Original Project:** Filmly  
-**Original Author:** Md. Mehadi Hasan  
-**Copyright:** © 2026 Md. Mehadi Hasan  
-**License:** GNU Affero General Public License v3.0 (AGPL-3.0)
+The name of the author may not be used for publicity purposes, nor may
+anyone state or imply that the author created, maintains, or endorses a
+modified version, without the author's prior written permission.
 
-## 5. License
+### 2.4 Trademarks and project name (Section 7(e))
 
-Filmly is distributed under the GNU Affero General Public License v3.0.
+No rights are granted under trademark law to use the name "Filmly",
+or any related names, logos, or branding, except for reasonable and
+customary use in describing the origin of the work.
 
-The complete license text is provided in the `LICENSE` file.
+## 3. Attribution Information
 
-This NOTICE supplements the AGPL-3.0 under Section 7 and applies to the original material authored by the copyright holder. It does not replace or modify the official AGPL-3.0 license text.
+- **Project:** Filmly
+- **Author:** Md. Mehadi Hasan
+- **Copyright:** © 2026 Md. Mehadi Hasan
+- **License:** AGPL-3.0-only
+
+## 4. Warranty
+
+As stated in Sections 15 and 16 of the AGPL-3.0, this work is provided
+"as is", without warranty of any kind.
